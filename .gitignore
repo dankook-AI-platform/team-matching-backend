@@ -1,0 +1,19 @@
+# 에디터 설정
+.vscode/
+.idea/
+
+# 비밀값
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.db
+
+# Node (웹)
+node_modules/
+dist/

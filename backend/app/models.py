@@ -1,0 +1,118 @@
+"""DB 테이블 정의. 도메인별로 묶어 두었다."""
+
+from datetime import datetime, timezone
+
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.core.database import Base
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+# ── 사용자 ──────────────────────────────────────────────
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)  # Supabase Auth 사용자 id
+    display_name: Mapped[str] = mapped_column(String(100))
+    timetable_semester: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    share_consent: Mapped[bool] = mapped_column(Boolean, default=False)  # 자동형 매칭 대상이 되는 데 동의
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+# ── 시간표 ──────────────────────────────────────────────
+class TimetableEntry(Base):
+    """학생이 확인하고 저장한 수업 한 칸. 여러 요일 수업은 요일마다 한 행."""
+
+    __tablename__ = "timetable_entries"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    course_name: Mapped[str] = mapped_column(String(100), index=True)
+    day: Mapped[str] = mapped_column(String(3))  # MON..SUN
+    start: Mapped[str] = mapped_column(String(5))  # HH:MM
+    end: Mapped[str] = mapped_column(String(5))
+    room: Mapped[str | None] = mapped_column(String(100), nullable=True)
+
+
+class BusyInterval(Base):
+    """아르바이트·통학처럼 수업 외에 안 되는 시간."""
+
+    __tablename__ = "busy_intervals"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    label: Mapped[str] = mapped_column(String(50))
+    day: Mapped[str] = mapped_column(String(3))
+    start: Mapped[str] = mapped_column(String(5))
+    end: Mapped[str] = mapped_column(String(5))
+
+
+class TimetableParseCache(Base):
+    """같은 이미지를 다시 분석하지 않기 위한 결과 캐시. 원본 이미지는 저장하지 않는다."""
+
+    __tablename__ = "timetable_parse_cache"
+
+    image_sha256: Mapped[str] = mapped_column(String(64), primary_key=True)
+    result: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+# ── 팀플 ────────────────────────────────────────────────
+class Project(Base):
+    __tablename__ = "projects"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)  # 관리자(개설자)
+    title: Mapped[str] = mapped_column(String(100))
+    course_name: Mapped[str] = mapped_column(String(100))
+    matching_type: Mapped[str] = mapped_column(String(10))  # recruit | auto
+    team_size: Mapped[int] = mapped_column(Integer)
+    min_meeting_minutes: Mapped[int] = mapped_column(Integer, default=60)
+    deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    status: Mapped[str] = mapped_column(String(10), default="open")  # open | closed | confirmed
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class ProjectApplicant(Base):
+    """모집형 팀플 참여 신청자."""
+
+    __tablename__ = "project_applicants"
+
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+# ── 매칭 ────────────────────────────────────────────────
+class MatchingRun(Base):
+    __tablename__ = "matching_runs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    status: Mapped[str] = mapped_column(String(10), default="queued")  # queued | running | done | failed | confirmed
+    progress: Mapped[int] = mapped_column(Integer, default=0)
+    seed: Mapped[int] = mapped_column(Integer, default=42)
+    result: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    error_message: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+# ── 확정된 팀 ───────────────────────────────────────────
+class Team(Base):
+    __tablename__ = "teams"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    matching_run_id: Mapped[int] = mapped_column(ForeignKey("matching_runs.id"))
+    number: Mapped[int] = mapped_column(Integer)
+
+
+class TeamMember(Base):
+    __tablename__ = "team_members"
+
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
