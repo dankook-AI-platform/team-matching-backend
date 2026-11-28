@@ -17,8 +17,8 @@ export default function TimetableRegistrationCompletePage() {
   return (
     <div className="timetable-registration">
       <RegistrationStepper currentStep={4} />
-      <PageFrame title="시간표 임시 등록 완료">
-        <p className="registration-intro">시연용 시간표를 현재 탭에 임시 저장했습니다. 새로고침하면 초기화됩니다.</p>
+      <PageFrame title="시간표 등록 완료">
+        <p className="registration-intro">확인한 시간표를 저장했습니다. 이 시간표로 팀 매칭과 회의 시간을 계산합니다.</p>
         <p>등록된 과목 {completion.courses}개 · 수업 시간 블록 {completion.blocks}개</p>
         <div className="review-actions">
           <Link className="button button--secondary" to="/timetable">내 시간표</Link>

@@ -9,7 +9,9 @@ export default function SignupPage() {
   const navigate = useNavigate();
   const [errors, setErrors] = useState({});
 
-  function handleSubmit(event) {
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handleSubmit(event) {
     event.preventDefault();
     const form = event.currentTarget;
     const { name, email, password, passwordConfirmation } = Object.fromEntries(new FormData(form));
@@ -38,8 +40,11 @@ export default function SignupPage() {
       return;
     }
 
-    if (!signup({ email, password, options: { data: { name: name.trim() } } })) {
-      setErrors({ email: '이미 가입한 이메일입니다.' });
+    setSubmitting(true);
+    const result = await signup({ email, password, options: { data: { name: name.trim() } } });
+    setSubmitting(false);
+    if (result.error) {
+      setErrors({ email: result.error });
       form.elements.email.focus();
       return;
     }
@@ -50,7 +55,7 @@ export default function SignupPage() {
   return (
     <div className="auth-panel">
       <PageFrame title="회원가입">
-        <p className="auth-intro">가입한 테스트 계정은 페이지를 새로고침하기 전까지 사용할 수 있습니다.</p>
+        <p className="auth-intro">가입 후 이메일 인증이 필요할 수 있습니다. 메일함을 확인한 뒤 로그인해 주세요.</p>
         <form className="auth-form" noValidate onSubmit={handleSubmit}>
           <AuthField label="이름" name="name" autoComplete="name" maxLength={100} error={errors.name} />
           <AuthField label="이메일" name="email" type="email" autoComplete="email" error={errors.email} />
@@ -68,7 +73,7 @@ export default function SignupPage() {
             autoComplete="new-password"
             error={errors.passwordConfirmation}
           />
-          <button className="button" type="submit">회원가입</button>
+          <button className="button" type="submit" disabled={submitting}>{submitting ? '가입 중…' : '회원가입'}</button>
         </form>
         <div className="auth-links">
           <Link to="/login">로그인</Link>

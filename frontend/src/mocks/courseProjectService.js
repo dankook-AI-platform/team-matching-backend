@@ -1,16 +1,13 @@
-import { mockSections } from './courses.js';
-import { isRecruitmentOpen } from '../projects/projectStatus.js';
-import { mockApplications, mockProjects } from './projects.js';
-import { mockMatchingRuns, mockTeams } from './matchingFixtures.js';
+// 서버에서 받은 분반·팀플을 화면용으로 가공하는 순수 함수들.
 
-export function getCourseAccess(sectionId, joinedSections, sections = mockSections) {
+export function getCourseAccess(sectionId, joinedSections, sections) {
   const section = sections.find(({ id }) => id === sectionId);
   if (!section) return { error: 'not-found' };
   if (!joinedSections.some(({ id }) => id === sectionId)) return { error: 'not-joined' };
   return { section };
 }
 
-export function getSectionProjects(sectionId, projects = mockProjects) {
+export function getSectionProjects(sectionId, projects) {
   return projects.filter(({ section_id }) => section_id === sectionId);
 }
 
@@ -18,7 +15,7 @@ function projectError(code, message) {
   return { success: false, error: { code, message } };
 }
 
-export function getJoinedProject(projectId, joinedSections, projects = mockProjects) {
+export function getJoinedProject(projectId, joinedSections, projects) {
   if (!/^[1-9]\d*$/.test(projectId) || !Number.isSafeInteger(Number(projectId))) {
     return projectError('VALIDATION_ERROR', '팀플 식별자가 올바르지 않습니다.');
   }
@@ -27,20 +24,6 @@ export function getJoinedProject(projectId, joinedSections, projects = mockProje
   const section = joinedSections.find(({ id }) => id === project.section_id);
   if (!section) return projectError('FORBIDDEN', '소속 수업·분반에 참여한 학생만 이 팀플을 볼 수 있습니다.');
   return { success: true, data: { project, section } };
-}
-
-export function applyForMockProject({ user, joinedSections, projectId, sessionApplications, now, projects }) {
-  if (!user) return projectError('UNAUTHORIZED', '로그인이 필요합니다.');
-  const result = getJoinedProject(projectId, joinedSections, projects);
-  if (!result.success) return result;
-  const { project } = result.data;
-  if (project.matching_type !== 'recruit') return projectError('NOT_RECRUIT', '자동형 팀플은 대상 조건을 충족하면 매칭에 포함됩니다.');
-  if (!isRecruitmentOpen(project, now)) return projectError('RECRUIT_CLOSED', '모집이 마감되었습니다.');
-
-  const userKey = user.email;
-  const exists = sessionApplications.some(({ user_id, project_id }) => user_id === userKey && project_id === project.id);
-  if (exists) return projectError('ALREADY_JOINED', '이미 신청한 팀플입니다.');
-  return { success: true, data: { user_id: userKey, project_id: project.id } };
 }
 
 export function normalizeCourseName(name) {
@@ -55,7 +38,8 @@ export function getTimetableReadiness(timetable, courseName) {
   return { hasTimetable, shareConsent, hasCourse, eligible: hasCourse && shareConsent };
 }
 
-export function getProjectOperations(project, applications, matchingRuns = mockMatchingRuns) {
+/** 관리자 화면: 매칭 실행 기록(runs)으로 팀플 진행 상태를 계산한다. */
+export function getProjectOperations(project, applications, matchingRuns) {
   const runs = matchingRuns.filter(({ project_id }) => project_id === project.id);
   const latestRun = runs.reduce((latest, run) => !latest || run.id > latest.id ? run : latest, null);
   const confirmedRun = runs.find(({ status }) => status === 'confirmed');
@@ -70,37 +54,33 @@ export function getProjectOperations(project, applications, matchingRuns = mockM
   };
 }
 
-export function getStudentCourseProjects({
-  sections, user, timetable, sessionApplications = mockApplications, projects, runs = mockMatchingRuns, teams = mockTeams,
-}) {
-  const appliedIds = new Set(sessionApplications.filter(({ user_id }) => user_id === user.email).map(({ project_id }) => project_id));
+/** 학생 화면: 서버가 준 내 기준 팀플 상태(run_status, was_target 등)와 내 팀으로 화면용 팀플을 만든다. */
+export function toStudentProject({ project, section, timetable, teams, userId }) {
+  const isConfirmed = project.status === 'confirmed' && project.confirmed_run_id != null;
+  const myTeams = isConfirmed ? teams.filter((team) => (
+    team.project_id === project.id && team.members.some(({ user_id }) => user_id === userId)
+  )) : [];
+  const wasTarget = project.was_target;
+  const auto = project.matching_type === 'auto' ? {
+    targetCount: project.target_count ?? undefined,
+    wasTarget,
+    ...getTimetableReadiness(timetable, section.course_name),
+  } : null;
+  const participatesInMatching = auto ? !isConfirmed && (project.run_id ? wasTarget : auto.eligible) : project.joined;
 
-  return sections.flatMap((section) => getSectionProjects(section.id, projects).map((project) => {
-    const operations = getProjectOperations(project, sessionApplications, runs);
-    const { runId, confirmedRunId, isConfirmed, autoTargetCount } = operations;
-    const myTeams = isConfirmed ? teams.filter((team) => (
-      team.project_id === project.id && team.matching_run_id === confirmedRunId
-      && team.members.some(({ user_id }) => user_id === user.email)
-    )) : [];
-    const applied = appliedIds.has(project.id);
-    const wasTarget = runs.find(({ id }) => id === runId)?.participants.some(({ user_id }) => user_id === user.email) ?? false;
-    const auto = project.matching_type === 'auto' ? {
-      targetCount: autoTargetCount,
-      wasTarget,
-      ...getTimetableReadiness(timetable, section.course_name),
-    } : null;
-    const participatesInMatching = auto ? !isConfirmed && (runId ? wasTarget : auto.eligible) : applied;
-
-    return {
-      ...project,
-      ...operations,
-      section,
-      course_name: section.course_name,
-      myTeams,
-      applied,
-      wasMatchingTarget: wasTarget,
-      auto,
-      isParticipating: myTeams.length > 0 || participatesInMatching,
-    };
-  }));
+  return {
+    ...project,
+    runId: project.run_id ?? undefined,
+    runStatus: project.run_status ?? undefined,
+    confirmedRunId: project.confirmed_run_id ?? undefined,
+    isConfirmed,
+    autoTargetCount: auto?.targetCount,
+    section,
+    course_name: section.course_name,
+    myTeams,
+    applied: project.joined,
+    wasMatchingTarget: wasTarget,
+    auto,
+    isParticipating: myTeams.length > 0 || participatesInMatching,
+  };
 }

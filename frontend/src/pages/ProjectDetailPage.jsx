@@ -29,10 +29,10 @@ function ProjectDetails({ project, applyToProject }) {
     setDialog('apply');
   }
 
-  function confirmApplication() {
+  async function confirmApplication() {
     if (submitted.current) return;
     submitted.current = true;
-    const response = applyToProject(String(project.id));
+    const response = await applyToProject(String(project.id));
     setDialog(null);
     setFeedback(response.success
       ? { message: '팀플 참여 신청이 완료되었습니다.' }

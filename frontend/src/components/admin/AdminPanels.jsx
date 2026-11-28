@@ -91,7 +91,7 @@ export function InviteCodePanel({ code }) {
             <span className="course-status-badge">사용 가능</span>
             <button className="button button--secondary" type="button" onClick={copyCode}>코드 복사</button>
           </div>
-          <p className="registration-intro">이 탭에서 학생 계정으로 로그인한 뒤 초대 코드를 입력해 수업에 참여할 수 있습니다.</p>
+          <p className="registration-intro">학생에게 이 초대 코드를 전달하면 로그인 후 수업에 참여할 수 있습니다.</p>
           {feedback && <p className={feedback.error ? 'registration-error' : 'registration-intro'} role={feedback.error ? 'alert' : 'status'}>{feedback.label}</p>}
         </>
       ) : <EmptyState message="등록된 초대 코드가 없습니다." />}

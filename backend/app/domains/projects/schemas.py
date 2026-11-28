@@ -1,9 +1,10 @@
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 MatchingType = Literal["recruit", "auto"]  # recruit: 모집형(신청자끼리), auto: 자동형(수강생 전체)
+RoleName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20)]
 
 
 class ProjectIn(BaseModel):
@@ -15,6 +16,23 @@ class ProjectIn(BaseModel):
     team_size: Annotated[int, Field(ge=2, le=20)]
     min_meeting_minutes: Annotated[int, Field(ge=30, le=240)] = 60
     deadline: datetime | None = None  # 모집형 신청 마감
+    roles: Annotated[list[RoleName], Field(max_length=8)] = []  # 학생이 고를 역할 항목. 비우면 공강만 봄
+    section_id: int | None = None  # 소속 수업·분반. 있으면 그 분반 관리자만 열고, 참여자만 본다
+
+    @field_validator("roles")
+    @classmethod
+    def _unique_roles(cls, roles: list[str]) -> list[str]:
+        if len(set(roles)) != len(roles):
+            raise ValueError("역할 항목이 중복되었습니다.")
+        return roles
+
+
+class RoleIn(BaseModel):
+    role: RoleName
+
+
+class JoinIn(BaseModel):
+    role: RoleName | None = None  # 역할 항목이 있는 팀플이면 신청하면서 고를 수 있다
 
 
 class ProjectOut(ProjectIn):
@@ -24,3 +42,9 @@ class ProjectOut(ProjectIn):
     is_owner: bool
     applicant_count: int  # 모집형 신청자 수 (자동형은 0)
     joined: bool  # 내가 신청했는지 (모집형)
+    my_role: str | None  # 이 팀플에서 내가 고른 역할
+    run_id: int | None = None  # 확정된 매칭, 없으면 가장 최근 매칭
+    run_status: str | None = None
+    confirmed_run_id: int | None = None
+    was_target: bool = False  # 그 매칭의 대상이었는지 (나)
+    target_count: int | None = None  # 그 매칭의 대상 인원

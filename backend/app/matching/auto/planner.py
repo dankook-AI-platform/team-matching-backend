@@ -26,7 +26,8 @@ def plan_auto_teams(
     team_size: int,
     seed: int,
     time_limit_seconds: float,
+    roles_by_user: dict[str, str] | None = None,
 ) -> list[TeamPlan]:
     sizes = team_sizes(len(free_by_user), team_size)
     initial = similarity_groups(free_by_user, sizes)
-    return optimize_teams(free_by_user, sizes, initial, seed, time_limit_seconds)
+    return optimize_teams(free_by_user, sizes, initial, seed, time_limit_seconds, roles_by_user)

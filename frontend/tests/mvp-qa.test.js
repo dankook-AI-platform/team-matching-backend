@@ -3,112 +3,50 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { getMockReturnPath, mockAccount, mockCourseOperators } from '../src/mocks/auth.js';
-import { reconcileTimetableLinks } from '../src/mocks/courseInviteService.js';
-import { getStudentCourseProjects } from '../src/mocks/courseProjectService.js';
-import { initialCourseMemberships, mockCourseInvites, mockCourseManagers, mockSections, sampleStudents } from '../src/mocks/courses.js';
-import { mockMatchingRuns, mockTeams } from '../src/mocks/matchingFixtures.js';
-import { completeMatchingRun, confirmMatchingRun, createMatchingRun, getMatchingTargets } from '../src/mocks/matchingService.js';
-import { mockApplications, mockProjects } from '../src/mocks/projects.js';
-import { getStudentDashboard } from '../src/mocks/studentDashboard.js';
+import { getMockReturnPath } from '../src/mocks/auth.js';
+import { getJoinedProject, toStudentProject } from '../src/mocks/courseProjectService.js';
 import { getMyTeamSelection, getRecommendedSlots } from '../src/mocks/teamService.js';
 import { getImageDimensionError, inspectImageFile } from '../src/timetable/imageUpload.js';
 
-const [owner, anotherOwner] = mockCourseOperators;
+const student = { id: 'u-student', email: 'student@example.com', is_admin: false };
+const owner = { id: 'u-prof', email: 'prof@example.com', is_admin: true };
 
 test('protected login restores compatible deep links and ignores invalid or incompatible paths', () => {
-  assert.equal(getMockReturnPath(mockAccount, { pathname: '/projects/2/teams' }), '/projects/2/teams');
+  assert.equal(getMockReturnPath(student, { pathname: '/projects/2/teams' }), '/projects/2/teams');
   assert.equal(getMockReturnPath(owner, { pathname: '/admin/results', search: '?view=all' }), '/admin/results?view=all');
   assert.equal(getMockReturnPath(owner, { pathname: '/matching-runs/204' }), '/matching-runs/204');
-  assert.equal(getMockReturnPath(mockAccount, { pathname: '/admin/results' }), '/dashboard');
+  assert.equal(getMockReturnPath(student, { pathname: '/admin/results' }), '/dashboard');
   assert.equal(getMockReturnPath(owner, { pathname: '/timetable' }), '/admin');
-  assert.equal(getMockReturnPath(mockAccount, { pathname: '//example.invalid' }), '/dashboard');
-  assert.equal(getMockReturnPath(mockAccount, { pathname: '/login' }), '/dashboard');
-  assert.equal(getMockReturnPath(mockAccount, { pathname: '/mypage', search: {} }), '/mypage');
+  assert.equal(getMockReturnPath(student, { pathname: '//example.invalid' }), '/dashboard');
+  assert.equal(getMockReturnPath(student, { pathname: '/login' }), '/dashboard');
+  assert.equal(getMockReturnPath(student, { pathname: '/mypage', search: {} }), '/mypage');
 });
 
-test('a rename, deletion or replacement clears only obsolete timetable links', () => {
-  const section = mockSections[0];
-  const enrollment = { section_id: section.id };
-  const membership = { enrollments: [enrollment], sectionLinks: [{ entry_id: 42, section_id: section.id }] };
-  const renamed = [{ id: 42, course_name: '별도 과목' }];
-  const replacement = [{ id: 43, course_name: section.course_name }];
-  const sameCourse = [{ id: 42, course_name: section.course_name, start: '10:00' }];
-  assert.equal(reconcileTimetableLinks(membership, sameCourse, mockSections), membership);
-  for (const entries of [renamed, replacement, []]) {
-    const result = reconcileTimetableLinks(membership, entries, mockSections);
-    assert.equal(result.enrollments, membership.enrollments);
-    assert.deepEqual(result.sectionLinks, []);
-    assert.deepEqual(reconcileTimetableLinks(result, sameCourse, mockSections).sectionLinks, []);
-  }
-});
+test('server project state decides what a student sees, and only members see a confirmed team', () => {
+  const section = { id: '3', course_name: '자료구조', section_number: '01' };
+  const timetable = { entries: [{ id: 1, course_name: '자료 구조', day: 'MON', start: '09:00', end: '10:30' }], share_consent: true };
+  const base = {
+    id: 7, section_id: '3', title: '1차', matching_type: 'auto', status: 'open', team_size: 2, min_meeting_minutes: 60,
+    joined: false, run_id: null, run_status: null, confirmed_run_id: null, was_target: false, target_count: null,
+  };
+  const open = toStudentProject({ project: base, section, timetable, teams: [], userId: student.id });
+  assert.equal(open.auto.eligible, true);
+  assert.equal(open.isParticipating, true);
 
-test('seeded relations have unique IDs and refer to existing records', () => {
-  const sectionIds = new Set(mockSections.map(({ id }) => id));
-  const projects = new Map(mockProjects.map((project) => [project.id, project]));
-  const runs = new Map(mockMatchingRuns.map((run) => [run.id, run]));
-  assert.equal(sectionIds.size, mockSections.length);
-  assert.equal(projects.size, mockProjects.length);
-  assert.equal(runs.size, mockMatchingRuns.length);
-  assert.equal(new Set(mockTeams.map(({ id }) => id)).size, mockTeams.length);
-  for (const [code, sectionId] of mockCourseInvites) {
-    if (code !== 'UNAVAILABLE-DEMO') assert(sectionIds.has(sectionId));
-  }
-  for (const sectionId of mockCourseManagers.keys()) assert(sectionIds.has(sectionId));
-  for (const [email, membership] of initialCourseMemberships) {
-    assert(membership.enrollments.every(({ section_id }) => sectionIds.has(section_id)));
-    const entries = (sampleStudents.get(email)?.timetable ?? getStudentDashboard({ email }).timetable)?.entries ?? [];
-    assert.equal(reconcileTimetableLinks(membership, entries, mockSections), membership);
-  }
-  for (const { timetable } of sampleStudents.values()) {
-    assert.equal(new Set(timetable.entries.map(({ id }) => id)).size, timetable.entries.length);
-    assert(timetable.entries.every(({ start, end }) => start < end));
-  }
-  for (const project of projects.values()) assert.equal(project.owner_id, mockCourseManagers.get(project.section_id));
-  for (const { project_id, user_id } of mockApplications) {
-    const sectionId = projects.get(project_id).section_id;
-    assert(initialCourseMemberships.get(user_id).enrollments.some(({ section_id }) => section_id === sectionId));
-  }
-  for (const run of runs.values()) {
-    assert(projects.has(run.project_id));
-    const participants = new Set(run.participants.map(({ user_id }) => user_id));
-    assert.equal(participants.size, run.participants.length);
-    assert(run.participants.every(({ user_id }) => initialCourseMemberships.has(user_id)));
-    assert(!['running', 'queued'].includes(run.status));
-    const assigned = (run.teams ?? []).flatMap(({ members }) => members.map(({ user_id }) => user_id));
-    assert.equal(new Set(assigned).size, assigned.length);
-    assert(assigned.every((id) => participants.has(id)));
-  }
-  for (const team of mockTeams) {
-    const run = runs.get(team.matching_run_id);
-    assert.equal(run.project_id, team.project_id);
-    assert.equal(run.status, 'confirmed');
-    assert.equal(projects.get(team.project_id).status, 'confirmed');
-  }
-});
-
-test('failed work can be retried, then only assigned members can see the confirmed team', () => {
-  const project = mockProjects.find(({ id }) => id === 7);
-  const section = mockSections.find(({ id }) => id === project.section_id);
-  const roster = [
-    { id: mockAccount.email, name: mockAccount.name, hasTimetable: true, shareConsent: false },
-    { id: 'sample-student-1', name: '시연 학생', hasTimetable: false, shareConsent: false },
-  ];
-  const targets = getMatchingTargets(project, roster, mockApplications);
-  assert(targets.every(({ included }) => included));
-  const started = createMatchingRun({ project, runs: mockMatchingRuns, targets, scenario: 'success' });
-  const running = { ...started.run, status: 'running' };
-  assert.equal(createMatchingRun({ project, runs: [...mockMatchingRuns, running], targets, scenario: 'success' }).error.code, 'RUN_ACTIVE');
-  assert.equal(completeMatchingRun(running, 'result-failure').status, 'failed');
-  const done = completeMatchingRun(running, 'success');
-  const before = { sections: [section], user: mockAccount, timetable: { entries: [], share_consent: false }, projects: [project], runs: [done], teams: [] };
-  assert.equal(getMyTeamSelection(getStudentCourseProjects(before), { projectId: '7' }).team, undefined);
-  const confirmed = confirmMatchingRun({ project, runId: done.id, runs: [done], teams: mockTeams });
-  const after = { ...before, projects: [{ ...project, status: 'confirmed' }], runs: [confirmed.run], teams: confirmed.teams };
-  const team = getMyTeamSelection(getStudentCourseProjects(after), { projectId: '7' }).team;
-  assert.equal(team.members.length, 2);
+  const window = { day: 'WED', start: '16:00', end: '17:30', minutes: 90 };
+  const team = {
+    id: 11, project_id: 7, number: 1, weekly_common_minutes: 90, meeting_slots: [window], common_windows: [window],
+    members: [{ user_id: student.id, display_name: '학생' }, { user_id: 'u-other', display_name: '다른 학생' }],
+  };
+  const confirmed = { ...base, status: 'confirmed', run_id: 5, run_status: 'confirmed', confirmed_run_id: 5, was_target: true, target_count: 2 };
+  const mine = toStudentProject({ project: confirmed, section, timetable, teams: [team], userId: student.id });
+  assert.equal(getMyTeamSelection([mine], { projectId: '7' }).team, team);
   assert(getRecommendedSlots(team, 60).every((slot) => team.common_windows.includes(slot)));
-  assert.equal(getMyTeamSelection(getStudentCourseProjects({ ...after, user: anotherOwner }), { teamId: String(team.id) }).denied, true);
+  const stranger = toStudentProject({ project: confirmed, section, timetable, teams: [team], userId: 'u-stranger' });
+  assert.equal(getMyTeamSelection([stranger], { teamId: '11' }).denied, true);
+
+  assert.equal(getJoinedProject('7', [section], [base]).success, true);
+  assert.equal(getJoinedProject('7', [], [base]).error.code, 'FORBIDDEN');
 });
 
 test('image validation rejects unsupported signatures, empty files and size or resolution limits', async () => {

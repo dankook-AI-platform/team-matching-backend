@@ -70,7 +70,7 @@ export function MatchingJobStatus({ run }) {
       </div>
       {active ? (
         <p className="registration-intro" role="status">
-          시연용 작업입니다. 다른 화면으로 이동해도 계속 진행됩니다.
+          서버에서 계산 중입니다. 다른 화면으로 이동해도 계속 진행됩니다.
         </p>
       ) : <p className="registration-error" role="alert">{run.error_message}</p>}
       <dl className="course-section-info">

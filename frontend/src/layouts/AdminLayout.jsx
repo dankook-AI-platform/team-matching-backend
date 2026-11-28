@@ -12,7 +12,7 @@ export default function AdminLayout({ children }) {
     return (
       <AppLayout>
         <AdminAccessMessage to="/dashboard" backLabel="학생 홈으로 돌아가기">
-          수업 운영 권한을 가진 시연 계정으로 로그인해 주세요.
+          수업 운영 권한이 있는 관리자 계정으로 로그인해 주세요.
         </AdminAccessMessage>
       </AppLayout>
     );

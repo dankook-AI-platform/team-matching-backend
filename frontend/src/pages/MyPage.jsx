@@ -18,7 +18,7 @@ function ProfileSummary({ user, managesCourses }) {
         <CircleUserRound size={44} aria-hidden="true" />
         <div>
           <strong>{user.name}</strong>
-          <p className="course-page__note">{managesCourses ? '수업 관리 권한 · 시연' : '학생 · 시연'}</p>
+          <p className="course-page__note">{managesCourses ? '수업 관리 권한' : '학생'}</p>
         </div>
       </div>
       <dl className="course-section-info">

@@ -10,10 +10,14 @@ class UserOut(BaseModel):
     display_name: str
     has_timetable: bool
     share_consent: bool
+    email: str | None = None
+    is_admin: bool = False  # 수업을 열 수 있는 관리자(교수자)
 
 
 class BusyIntervalIn(TimeRange):
     label: Annotated[str, Field(min_length=1, max_length=50)]  # 예: 아르바이트, 통학
+    type: Annotated[str, Field(max_length=20)] = "other"  # 화면 색 구분
+    memo: Annotated[str, Field(max_length=200)] = ""
 
 
 class BusyIntervalOut(BusyIntervalIn):

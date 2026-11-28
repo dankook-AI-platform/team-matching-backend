@@ -82,7 +82,7 @@ export default function BusyIntervalsPage() {
           <section className="card my-timetable-panel personal-schedule-privacy">
             <h2>개인 일정 활용 안내</h2>
             <p>개인 일정은 팀 매칭 및 회의시간 추천에 활용되며, 일정의 상세 내용은 다른 팀원에게 공개되지 않습니다.</p>
-            <p>시연용 일정과 메모는 현재 탭에만 임시 보관됩니다.</p>
+            <p>개인 일정은 매칭과 회의 시간 계산에만 쓰이고 다른 학생에게 보이지 않습니다.</p>
           </section>
         </div>
       </div>

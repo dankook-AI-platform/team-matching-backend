@@ -1,6 +1,7 @@
-import { createContext, startTransition, useContext, useRef, useState } from 'react';
+// 이름은 예전 그대로지만 실제 로그인이다: Supabase Auth로 로그인하고, 백엔드 /users/me로 이름·관리자 여부를 받는다.
+import { createContext, startTransition, useCallback, useContext, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { mockAccount, mockCourseOperators } from '../mocks/auth';
+import { api, hasDevToken, supabase } from '../api/client';
 
 const MockAuthContext = createContext(null);
 
@@ -12,44 +13,73 @@ export function useMockLogout() {
   const { logout } = useMockAuth();
   const navigate = useNavigate();
   return () => {
-    startTransition(() => {
-      logout();
+    startTransition(async () => {
+      await logout();
       navigate('/', { replace: true });
     });
   };
 }
 
+const notConfigured = 'Supabase 설정(VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY)이 없어 로그인할 수 없습니다.';
+
 export default function MockAuthProvider({ children }) {
-  const accounts = useRef(new Map([mockAccount, ...mockCourseOperators].map((account) => [account.email, account])));
   const [user, setUser] = useState(null);
+  const [ready, setReady] = useState(false);
 
-  function login({ email, password }) {
-    const account = accounts.current.get(email.trim().toLowerCase());
-    if (!account || account.password !== password) return false;
+  const loadMe = useCallback(async () => {
+    const response = await api('GET', '/users/me');
+    const me = response.success
+      ? { id: response.data.id, email: response.data.email ?? '', name: response.data.display_name, is_admin: response.data.is_admin }
+      : null;
+    setUser(me);
+    return me;
+  }, []);
 
-    const loggedIn = { email: account.email, name: account.name };
-    setUser(loggedIn);
-    return loggedIn;
+  useEffect(() => {
+    let active = true;
+    async function restore() {
+      const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+      if (session || hasDevToken()) await loadMe();
+      if (active) setReady(true);
+    }
+    restore();
+    const subscription = supabase?.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') setUser(null);
+    }).data.subscription;
+    return () => {
+      active = false;
+      subscription?.unsubscribe();
+    };
+  }, [loadMe]);
+
+  async function login({ email, password }) {
+    if (!supabase) return { error: notConfigured };
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (error) return { error: '이메일 또는 비밀번호가 올바르지 않습니다.' };
+    const me = await loadMe();
+    return me ? { user: me } : { error: '로그인은 되었지만 서버에서 계정 정보를 불러오지 못했습니다.' };
   }
 
-  function signup({ email, password, options }) {
-    const normalizedEmail = email.trim().toLowerCase();
-    if (accounts.current.has(normalizedEmail)) return false;
-
-    accounts.current.set(normalizedEmail, {
-      email: normalizedEmail,
-      password,
-      name: options.data.name,
-    });
-    return true;
+  async function signup({ email, password, options }) {
+    if (!supabase) return { error: notConfigured };
+    const { error } = await supabase.auth.signUp({ email: email.trim(), password, options });
+    if (!error) return {};
+    return { error: /registered|exists/i.test(error.message) ? '이미 가입한 이메일입니다.' : error.message };
   }
 
-  function logout() {
+  async function logout() {
+    await supabase?.auth.signOut();
+    try {
+      localStorage.removeItem('devToken');
+    } catch {
+      // 저장소를 못 쓰는 환경이면 지울 것도 없다
+    }
     setUser(null);
   }
 
+  if (!ready) return null;
   return (
-    <MockAuthContext.Provider value={{ user, login, signup, logout, getDisplayName: (id) => accounts.current.get(id)?.name }}>
+    <MockAuthContext.Provider value={{ user, login, signup, logout, refreshUser: loadMe }}>
       {children}
     </MockAuthContext.Provider>
   );

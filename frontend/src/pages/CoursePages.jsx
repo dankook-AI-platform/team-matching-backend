@@ -5,7 +5,6 @@ import InviteCodeForm from '../components/InviteCodeForm';
 import PageFrame from '../components/PageFrame';
 import ReviewDialog from '../components/ReviewDialog';
 import { dayLabels } from '../components/timetableLayout';
-import { canLinkTimetableEntry } from '../mocks/courseInviteService';
 import { useMockCourseMembership } from '../mocks/MockCourseMembershipProvider';
 import { useMockTimetable } from '../mocks/MockTimetableProvider';
 import { createParticipationLookup, describeSection, getParticipationLabel } from '../timetable/timetableManagement';
@@ -79,13 +78,11 @@ export function CourseJoinPage() {
   const [error, setError] = useState('');
   const [preview, setPreview] = useState(null);
   const [joined, setJoined] = useState(null);
-  const [linkEntry, setLinkEntry] = useState(false);
   const getParticipation = createParticipationLookup(membership);
   const selectedEntry = timetable.entries.find(({ id }) => id === state?.timetableEntryId);
   const selectedSection = selectedEntry ? getParticipation(selectedEntry).section : undefined;
   const choices = timetable.entries.map((entry) => ({ entry, participation: getParticipation(entry) }))
     .filter(({ participation }) => !participation.joined);
-  const canLink = preview && canLinkTimetableEntry(selectedEntry, preview.section, membership.sectionLinks);
 
   function selectEntry(entry) {
     navigate('.', { replace: true, state: { timetableEntryId: entry.id } });
@@ -100,24 +97,25 @@ export function CourseJoinPage() {
     setJoined(null);
   }
 
-  function verify(event) {
+  async function verify(event) {
     event.preventDefault();
-    if (preview) return;
-    const response = membership.verifyInvite(code);
+    if (preview || confirming.current) return;
+    confirming.current = true;
+    const response = await membership.verifyInvite(code);
+    confirming.current = false;
     if (!response.success) {
       setError(response.error.message);
       return;
     }
-    confirming.current = false;
-    setLinkEntry(false);
     setError('');
     setPreview({ code, section: response.data.section });
   }
 
-  function confirm() {
+  async function confirm() {
     if (confirming.current) return;
     confirming.current = true;
-    const response = membership.joinCourse(preview.code, canLink && linkEntry ? selectedEntry : undefined);
+    const response = await membership.joinCourse(preview.code);
+    confirming.current = false;
     setPreview(null);
     if (!response.success) {
       setError(response.error.message);
@@ -132,7 +130,7 @@ export function CourseJoinPage() {
     <div className="course-page">
       <PageFrame title="수업 참여">
         <p className="registration-intro">초대 코드를 입력하여 수업·분반에 참여하세요.</p>
-        <p className="course-page__note">현재 초대 코드 확인과 참여는 시연용이며, 참여 정보는 이 탭에 임시 저장됩니다.</p>
+        <p className="course-page__note">참여하면 과목명이 같은 시간표 수업이 이 분반에 자동으로 연결됩니다.</p>
       </PageFrame>
       {joined && <CourseJoinResult section={joined} />}
       {selectedEntry && !joined && (
@@ -149,12 +147,7 @@ export function CourseJoinPage() {
       {preview && (
         <ReviewDialog title="참여할 수업 확인" onClose={() => setPreview(null)}>
           <CourseSectionInfo section={preview.section} />
-          {canLink ? (
-            <label className="course-link-entry">
-              <input type="checkbox" checked={linkEntry} onChange={(event) => setLinkEntry(event.target.checked)} />
-              이 분반을 선택한 시간표 블록에 연결
-            </label>
-          ) : selectedEntry && selectedSection?.id !== preview.section.id ? (
+          {selectedEntry && selectedEntry.course_name.replaceAll(' ', '') !== preview.section.course_name.replaceAll(' ', '') ? (
             <p className="registration-intro">
               선택한 시간표 수업은 {selectedSection ? describeSection(selectedSection) : selectedEntry.course_name}입니다.
               {' '}이 코드로는 {describeSection(preview.section)}에 참여합니다.

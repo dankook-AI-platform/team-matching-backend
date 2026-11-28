@@ -3,14 +3,15 @@ import { Link, useLocation } from 'react-router';
 import { useMockAuth } from '../app/MockAuthProvider';
 import AuthField from '../components/AuthField';
 import PageFrame from '../components/PageFrame';
-import { mockAccount } from '../mocks/auth';
 
 export default function LoginPage() {
   const { login } = useMockAuth();
   const { state } = useLocation();
   const [errors, setErrors] = useState({});
 
-  function handleSubmit(event) {
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handleSubmit(event) {
     event.preventDefault();
     const form = event.currentTarget;
     const { email, password } = Object.fromEntries(new FormData(form));
@@ -31,9 +32,10 @@ export default function LoginPage() {
       return;
     }
 
-    if (!login({ email, password })) {
-      setErrors({ credentials: '이메일 또는 비밀번호가 올바르지 않습니다.' });
-    }
+    setSubmitting(true);
+    const result = await login({ email, password });
+    setSubmitting(false);
+    if (result.error) setErrors({ credentials: result.error });
   }
 
   return (
@@ -59,13 +61,8 @@ export default function LoginPage() {
           {errors.credentials && (
             <p className="auth-error" role="alert">{errors.credentials}</p>
           )}
-          <button className="button" type="submit">로그인</button>
+          <button className="button" type="submit" disabled={submitting}>{submitting ? '로그인 중…' : '로그인'}</button>
         </form>
-        <div className="auth-demo">
-          <strong>테스트 계정</strong>
-          <p>이메일 <span>{mockAccount.email}</span></p>
-          <p>비밀번호 <span>{mockAccount.password}</span></p>
-        </div>
         <div className="auth-links">
           <Link to="/signup">회원가입</Link>
           <Link to="/">메인으로</Link>

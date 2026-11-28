@@ -34,16 +34,16 @@ export function AdminCourseCreatePage() {
   const [error, setError] = useState('');
   const [year, term] = mockSemester.id.split('-');
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
-    const result = createCourse(Object.fromEntries(new FormData(event.currentTarget)));
+    const result = await createCourse(Object.fromEntries(new FormData(event.currentTarget)));
     if (result.error) setError(result.error);
     else navigate(coursePath(result.section.id), { replace: true });
   }
 
   return (
     <div className="course-page">
-      <AdminPageHeading title="수업 개설" description="시연용 수업·분반을 개설합니다. 개설 시 이 탭에서 사용할 초대 코드가 발급됩니다." />
+      <AdminPageHeading title="수업 개설" description="수업·분반을 개설합니다. 개설하면 학생에게 나눠 줄 초대 코드가 발급됩니다." />
       <section className="card course-page__panel">
         <form className="course-form" noValidate onSubmit={submit}>
           <Field label="과목명" name="course_name" required maxLength={100} />
@@ -84,13 +84,15 @@ export function AdminProjectCreatePage() {
   const created = useRef(false);
   const path = coursePath(section.id) + '/projects';
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
     if (created.current) return;
-    const result = createProject(section.id, Object.fromEntries(new FormData(event.currentTarget)));
-    if (result.error) setError(result.error);
-    else {
-      created.current = true;
+    created.current = true;
+    const result = await createProject(section.id, Object.fromEntries(new FormData(event.currentTarget)));
+    if (result.error) {
+      created.current = false;
+      setError(result.error);
+    } else {
       navigate(projectPath(section.id, result.project.id), { replace: true });
     }
   }

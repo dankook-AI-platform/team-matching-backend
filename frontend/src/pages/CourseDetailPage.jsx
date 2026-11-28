@@ -59,7 +59,6 @@ export default function CourseDetailPage() {
           <CourseStatusBadge />
         </div>
         <CourseSectionInfo section={section} showName={false} />
-        <p className="course-page__note">수업·분반과 팀플 정보는 시연용 데이터입니다.</p>
       </header>
       {listFailed ? (
         <section className="card course-page__panel" aria-labelledby="course-projects-error">

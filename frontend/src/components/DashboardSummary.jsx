@@ -63,7 +63,7 @@ function MeetingSummary({ confirmedTeams }) {
       <h2 id="dashboard-meetings">추천 회의시간</h2>
       {confirmedTeams.length ? (
         <>
-          <p className="course-page__note">시연용 추천 회의시간입니다.</p>
+          <p className="course-page__note">팀원 시간표로 계산한 추천 회의시간입니다.</p>
           <ul className="dashboard-list" role="list">
             {confirmedTeams.map(({ team, project }) => {
               const slots = getRecommendedSlots(team, project.min_meeting_minutes);

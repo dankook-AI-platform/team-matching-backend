@@ -8,17 +8,10 @@ import { expectedTeamSizes } from '../../mocks/matchingResult';
 import { activeRunStatuses, getMatchingTargets } from '../../mocks/matchingService';
 import { matchingTypeLabels } from '../../projects/projectStatus';
 
-const scenarioOptions = [
-  ['success', '팀 편성 예시 생성'],
-  ['run-failure', '매칭 실행 실패'],
-  ['result-failure', '결과 생성 실패'],
-];
-
 export default function AdminMatchingSettingsPage() {
   const { section, project, students } = useOutletContext();
   const { applications, startMatching } = useMockProjectData();
   const [dialog, setDialog] = useState(null);
-  const [scenario, setScenario] = useState('success');
   const [error, setError] = useState(null);
   const submitted = useRef(false);
   const targets = getMatchingTargets(project, students, applications);
@@ -39,10 +32,10 @@ export default function AdminMatchingSettingsPage() {
     ['매칭 대상', included.length, '명'], ['매칭 제외', excludedCount, '명'],
   ];
 
-  function begin() {
+  async function begin() {
     if (submitted.current) return;
     submitted.current = true;
-    const result = startMatching(section.id, project.id, scenario);
+    const result = await startMatching(section.id, project.id);
     setError(result.error?.message ?? null);
     setDialog(null);
   }
@@ -79,11 +72,6 @@ export default function AdminMatchingSettingsPage() {
         {sizes.length > 0 && <p className="registration-intro">최대 인원 안에서 팀별 인원 차이는 1명 이내입니다.</p>}
         {!active && !project.isConfirmed && (
           <div className="course-page__heading admin-controls">
-            <label>Mock 실행 시나리오
-              <select value={scenario} onChange={(event) => setScenario(event.target.value)}>
-                {scenarioOptions.map(([value, label]) => <option value={value} key={value}>{label}</option>)}
-              </select>
-            </label>
             <button className="button" type="button" disabled={included.length < 2} onClick={() => {
               submitted.current = false;
               setError(null);
@@ -98,7 +86,7 @@ export default function AdminMatchingSettingsPage() {
         <h2>매칭 기준</h2>
         <p className="registration-intro">백엔드는 평일 09:00~21:00을 30분 단위로 나누고 수업과 개인 일정이 겹치는 슬롯을 제외합니다. 팀 인원 균형과 공통 가용시간을 고려하며, 팀원 전원이 비는 연속 구간 중 최소 회의시간을 충족하는 구간을 추천합니다.</p>
         <p className="registration-intro">AI 인식은 시간표 입력에 사용합니다. 팀 구성에는 사용자가 확인해 저장한 시간표와 매칭 최적화 알고리즘을 사용합니다.</p>
-        <p className="registration-intro">시연에서는 대상 목록을 순서대로 균등 분할하고 팀별 공통시간 예시를 사용합니다. 실제 시간표 최적화는 백엔드에서 수행합니다.</p>
+        <p className="registration-intro">공통 가능 시간이 가장 적은 팀의 시간이 최대가 되도록 편성합니다 (월~금 09:00~21:00, 30분 단위). 실제 시간표 최적화는 백엔드에서 수행합니다.</p>
       </section>
       {dialog === 'targets' && (
         <ReviewDialog title="현재 매칭 대상·제외 학생" onClose={() => setDialog(null)} wide>

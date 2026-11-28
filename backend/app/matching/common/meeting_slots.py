@@ -1,6 +1,6 @@
 """회의 시간 추천: 팀원 전원이 비는 연속 구간 중 최소 길이 이상인 것."""
 
-from app.matching.common.timegrid import SLOT_MINUTES, SLOTS_PER_DAY, slot_label, to_hhmm, to_minutes
+from app.matching.common.timegrid import ALL_DAYS, SLOT_MINUTES, SLOTS_PER_DAY, slot_label, to_hhmm, to_minutes
 
 
 def _windows(common: frozenset[int]) -> list[list[int]]:
@@ -14,7 +14,12 @@ def _windows(common: frozenset[int]) -> list[list[int]]:
     return windows
 
 
-def recommend_meeting_slots(common: frozenset[int], min_minutes: int = 60, limit: int = 5) -> list[dict]:
+def common_windows(common: frozenset[int]) -> list[dict]:
+    """전원 공통 시간 전부 (길이 제한 없이, 요일·시간순)."""
+    return sorted(recommend_meeting_slots(common, SLOT_MINUTES, limit=None), key=lambda w: (ALL_DAYS.index(w["day"]), w["start"]))
+
+
+def recommend_meeting_slots(common: frozenset[int], min_minutes: int = 60, limit: int | None = 5) -> list[dict]:
     min_slots = -(-min_minutes // SLOT_MINUTES)  # 올림
     candidates = [w for w in _windows(common) if len(w) >= min_slots]
     candidates.sort(key=lambda w: (-len(w), w[0]))  # 긴 구간 먼저, 같으면 이른 시간

@@ -15,7 +15,6 @@ export default function TimetableUploadPage() {
   const filePicker = useRef(null);
   const preview = useImagePreview(image);
   const [selectionError, setSelectionError] = useState('');
-  const [simulateFailure, setSimulateFailure] = useState(false);
   const recognition = useTimetableRecognition((result) => {
     receiveResult(result);
     navigate('result');
@@ -55,8 +54,7 @@ export default function TimetableUploadPage() {
     }
     if (dirty && !window.confirm('다시 인식하면 저장하지 않은 수정 내용이 사라질 수 있습니다. 계속할까요?')) return;
 
-    setSimulateFailure(false);
-    recognition.start(image, { simulateFailure });
+    recognition.start(image);
   }
 
   function handleCancel() {
@@ -77,7 +75,7 @@ export default function TimetableUploadPage() {
       </nav>
 
       <PageFrame title="시간표 등록">
-        <p className="registration-intro">이미지를 올려 시연용 시간표 인식 결과를 확인하고 수정할 수 있습니다.</p>
+        <p className="registration-intro">에브리타임 등에서 캡처한 시간표 이미지를 올리면 AI가 수업을 인식합니다. 결과를 확인하고 수정한 뒤 저장하세요.</p>
       </PageFrame>
 
       <RegistrationStepper currentStep={isLoading || hasFailed ? 2 : 1} />
@@ -112,17 +110,6 @@ export default function TimetableUploadPage() {
 
       {dirty && <p className="review-notice">저장 전 다른 화면으로 이동하거나 이미지를 변경하면 수정 내용이 사라질 수 있습니다.</p>}
       <div className="registration-footer">
-        {import.meta.env.DEV && (
-          <label className="registration-mock-option">
-            <input
-              type="checkbox"
-              checked={simulateFailure}
-              onChange={(event) => setSimulateFailure(event.currentTarget.checked)}
-              disabled={isLoading}
-            />
-            개발 모드 · 다음 인식을 실패로 시연
-          </label>
-        )}
         <div className="registration-actions">
           {result && !isLoading && (
             <Link className="button button--secondary" to="result">결과 확인 계속하기</Link>

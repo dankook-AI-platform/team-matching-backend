@@ -51,8 +51,18 @@ export default function TimetableRecognitionResultPage() {
     ]);
   }
 
-  function persist() {
-    saveTimetable(createTimetablePayload(draft, result.semester, timetable.share_consent));
+  const [saving, setSaving] = useState(false);
+
+  async function persist() {
+    if (saving) return;
+    setSaving(true);
+    const response = await saveTimetable(createTimetablePayload(draft, result.semester, timetable.share_consent));
+    setSaving(false);
+    if (!response.success) {
+      closeDialog();
+      setSaveError(response.error.message);
+      return;
+    }
     complete(summary);
     navigate('/timetable/upload/complete', { replace: true });
   }
@@ -80,7 +90,6 @@ export default function TimetableRecognitionResultPage() {
       </nav>
       <PageFrame title="시간표 인식 결과 확인">
         <p className="registration-intro">원본 이미지와 비교하여 인식된 정보를 확인하고 수정해 주세요.</p>
-        <p className="review-mock-info">현재 인식 결과와 저장 기능은 시연용입니다.</p>
       </PageFrame>
       <RegistrationStepper currentStep={3} />
       {dirty && <p className="review-notice" role="status">저장 전 다른 화면으로 이동하거나 이미지를 변경하면 수정 내용이 사라질 수 있습니다.</p>}
@@ -103,7 +112,7 @@ export default function TimetableRecognitionResultPage() {
         <button className="button button--secondary" type="button" onClick={() => setDialog({ kind: 'preview' })}>
           시간표 미리보기
         </button>
-        <button className="button" type="button" onClick={handleSave}>확인 및 저장</button>
+        <button className="button" type="button" onClick={handleSave} disabled={saving}>{saving ? '저장 중…' : '확인 및 저장'}</button>
       </div>
       {dialog?.kind === 'edit' && (
         <ReviewDialog title={dialog.entry ? '수업 시간 블록 수정' : '수업 추가'} onClose={closeDialog}>

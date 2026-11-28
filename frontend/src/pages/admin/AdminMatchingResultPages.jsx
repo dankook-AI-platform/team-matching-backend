@@ -73,10 +73,10 @@ function ResultContent({ section, project, run }) {
     && !project.runs.some(({ status }) => activeRunStatuses.includes(status));
   const settingsPath = projectPath(section.id, project.id) + '/matching';
 
-  function confirm() {
+  async function confirm() {
     if (submitted.current) return;
     submitted.current = true;
-    const result = confirmMatching(section.id, project.id, run.id);
+    const result = await confirmMatching(section.id, project.id, run.id);
     setError(result.error?.message ?? null);
     setDialog(null);
   }
@@ -94,7 +94,7 @@ function ResultContent({ section, project, run }) {
   return (
     <>
       <p className="review-notice">
-        시연용 편성 결과입니다. 공통시간과 추천 회의시간은 고정 예시를 바탕으로 표시합니다.
+        학생들이 확정한 시간표와 개인 일정으로 계산한 편성안입니다. 확정하기 전에는 학생에게 보이지 않습니다.
       </p>
       <p className="registration-intro">실행 조건 · 팀 최대 {run.conditions.team_size}명 · 최소 연속 회의시간 {run.conditions.min_meeting_minutes}분</p>
       <MatchingResultSummary run={run} summary={summary} />
@@ -104,7 +104,7 @@ function ResultContent({ section, project, run }) {
         <p className="registration-intro">
           {summary.unassigned.length ? '미배정 · ' + summary.unassigned.map(({ display_name }) => display_name).join(', ') : '매칭 대상 중 미배정 학생이 없습니다.'}
         </p>
-        {run.excluded == null ? <p className="registration-intro">이 시연 기록의 제외 학생 명단은 제공되지 않습니다.</p> : (
+        {run.excluded == null ? <p className="registration-intro">이 매칭 기록에는 제외 학생 명단이 없습니다.</p> : (
           run.excluded.length ? (
             <ul className="matching-excluded">{run.excluded.map(({ user_id, display_name, reasons }) => (
               <li key={user_id}>{display_name} · {reasons.join(', ')}</li>

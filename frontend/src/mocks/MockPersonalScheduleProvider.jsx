@@ -1,43 +1,57 @@
-import { createContext, useContext, useState } from 'react';
+// 이름은 예전 그대로지만 실제 데이터다: 개인 일정을 백엔드(/users/me/busy-intervals)에 요일별로 저장한다.
+import { createContext, useContext, useEffect, useState } from 'react';
+import { api } from '../api/client';
 import { useMockAuth } from '../app/MockAuthProvider';
 import { expandPersonalSchedules } from '../timetable/personalSchedule';
-import { mockAccount } from './auth';
 
 const PersonalScheduleContext = createContext(null);
 
-const demoSchedules = [
-  { id: 1, label: '근로 장학', type: 'work', days: ['TUE'], start: '18:00', end: '19:30', memo: '' },
-  { id: 2, label: '통학', type: 'commute', days: ['THU'], start: '16:30', end: '17:30', memo: '' },
-];
+// 서버는 요일마다 한 행이라, 이름·종류·시간·메모가 같은 행을 화면의 일정 하나로 묶는다.
+function groupIntervals(intervals) {
+  const groups = new Map();
+  for (const { label, type, memo, day, start, end } of intervals) {
+    const key = JSON.stringify([label, type, memo, start, end]);
+    const group = groups.get(key) ?? { id: groups.size + 1, label, type, memo, start, end, days: [] };
+    group.days.push(day);
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+}
+
+function toIntervals(schedules) {
+  return schedules.flatMap(({ label, type, memo, days, start, end }) => (
+    days.map((day) => ({ label, type, memo: memo ?? '', day, start, end }))
+  ));
+}
 
 export function useMockPersonalSchedules() {
-  const { user } = useMockAuth();
-  const { records, commit } = useContext(PersonalScheduleContext);
-  const initial = user.email === mockAccount.email ? demoSchedules : [];
-  const schedules = records.get(user.email)?.schedules ?? initial;
-
-  return {
-    schedules,
-    busyIntervals: expandPersonalSchedules(schedules),
-    updateSchedules: (update) => commit(user.email, initial, update),
-  };
+  const { schedules, update } = useContext(PersonalScheduleContext);
+  return { schedules, busyIntervals: expandPersonalSchedules(schedules), updateSchedules: update };
 }
 
 export default function MockPersonalScheduleProvider({ children }) {
-  const [records, setRecords] = useState(() => new Map());
+  const { user } = useMockAuth();
+  const [schedules, setSchedules] = useState([]);
 
-  function commit(email, initial, update) {
-    setRecords((previous) => {
-      const record = previous.get(email);
-      let nextId = record?.nextId ?? Math.max(0, ...initial.map(({ id }) => id)) + 1;
-      const schedules = update(record?.schedules ?? initial).map((schedule) =>
-        schedule.id == null ? { ...schedule, id: nextId++ } : schedule);
-      return new Map(previous).set(email, { schedules, nextId });
+  useEffect(() => {
+    if (!user) {
+      setSchedules([]);
+      return;
+    }
+    api('GET', '/users/me/busy-intervals').then((response) => {
+      if (response.success) setSchedules(groupIntervals(response.data));
     });
+  }, [user]);
+
+  async function update(change) {
+    const response = await api('PUT', '/users/me/busy-intervals', { intervals: toIntervals(change(schedules)) });
+    if (response.success) setSchedules(groupIntervals(response.data));
+    else window.alert(response.error.message);
+    return response;
   }
 
   return (
-    <PersonalScheduleContext.Provider value={{ records, commit }}>
+    <PersonalScheduleContext.Provider value={{ schedules, update }}>
       {children}
     </PersonalScheduleContext.Provider>
   );

@@ -6,7 +6,7 @@ export function RecognitionLoading() {
       <LoaderCircle className="recognition-feedback__spinner" size={30} aria-hidden="true" />
       <strong>시간표를 분석하고 있습니다.</strong>
       <p>잠시만 기다려 주세요.</p>
-      <p className="recognition-feedback__status">Mock 분석 중</p>
+      <p className="recognition-feedback__status">AI 분석 중</p>
     </div>
   );
 }

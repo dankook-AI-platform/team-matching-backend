@@ -105,12 +105,12 @@ function AssignedTeam({ team, project, userId }) {
       <div className="team-availability-grid">
         <section className="card course-page__panel admin-stack" aria-labelledby="team-common-time">
           <h2 id="team-common-time">팀 공통 가용시간</h2>
-          <p className="registration-intro">시연용 공통시간 · 월~금 09:00~21:00 · 30분 단위</p>
+          <p className="registration-intro">팀원 공통 가능 시간 · 월~금 09:00~21:00 · 30분 단위</p>
           <CommonAvailabilityTimetable team={team} slots={slots} />
         </section>
         <section className="card course-page__panel admin-stack" aria-labelledby="team-meeting-slots">
           <h2 id="team-meeting-slots">추천 회의시간</h2>
-          <p className="registration-intro">팀원 모두가 가능한 시연용 후보 시간입니다. 회의 일정은 팀원들과 정해 주세요.</p>
+          <p className="registration-intro">팀원 모두가 가능한 후보 시간입니다. 회의 일정은 팀원들과 정해 주세요.</p>
           <RecommendedMeetingList team={team} slots={slots} projectTitle={project.title} />
         </section>
       </div>
@@ -145,7 +145,7 @@ export default function TeamDetailPage() {
           </EmptyState>
         </section>
       ) : team ? (
-        <AssignedTeam key={team.id} team={team} project={project} userId={user.email} />
+        <AssignedTeam key={team.id} team={team} project={project} userId={user.id} />
       ) : <TeamAssignmentStatus project={project} />}
     </div>
   );

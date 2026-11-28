@@ -12,11 +12,16 @@ def get_me(db: Session, user: User) -> UserOut:
         display_name=user.display_name,
         has_timetable=timetable_repo.has_timetable(db, user.id),
         share_consent=user.share_consent,
+        email=getattr(user, "email", None),
+        is_admin=getattr(user, "is_admin", False),
     )
 
 
 def get_busy_intervals(db: Session, user: User) -> list[BusyIntervalOut]:
-    return [BusyIntervalOut.model_validate(b, from_attributes=True) for b in repository.list_busy_intervals(db, user.id)]
+    return [
+        BusyIntervalOut(id=b.id, label=b.label, type=b.type or "other", memo=b.memo or "", day=b.day, start=b.start, end=b.end)
+        for b in repository.list_busy_intervals(db, user.id)
+    ]
 
 
 def replace_busy_intervals(db: Session, user: User, body: BusyIntervalsIn) -> list[BusyIntervalOut]:

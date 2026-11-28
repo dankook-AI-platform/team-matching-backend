@@ -75,7 +75,7 @@ export function AdminStudentsPage() {
       ]} />
       <section className="card course-page__panel admin-stack" aria-labelledby="admin-student-list">
         <h2 id="admin-student-list">수강생 목록</h2>
-        <p className="registration-intro">시연용 참여 정보입니다. 자동형 조건 충족 인원은 해당 과목을 등록하고 공유에 동의한 학생을 집계합니다.</p>
+        <p className="registration-intro">자동형 조건 충족 인원은 해당 과목을 등록하고 공유에 동의한 학생을 집계합니다.</p>
         {students.length ? (
           <>
             <div className="course-page__heading admin-controls">

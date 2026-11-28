@@ -58,7 +58,7 @@ export default function Header({ homePath = '/dashboard', profilePath = '/mypage
             id={notificationsId}
             hidden={openPanel !== 'notifications'}
           >
-            <strong>{notifications.length ? '시연용 알림' : '알림'}</strong>
+            <strong>알림</strong>
             {notifications.length ? (
               <ul>
                 {notifications.map(({ id, message }) => <li key={id}>{message}</li>)}

@@ -1,84 +1,93 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+// 이름은 예전 그대로지만 실제 데이터다: 수업·분반을 백엔드(/sections)에서 읽고, 초대 코드로 참여하고, 관리자는 개설한다.
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { api } from '../api/client';
 import { useMockAuth } from '../app/MockAuthProvider';
-import { createMockCourse } from './adminCourseService';
-import { initialCourseMemberships, mockCourseInvites, mockCourseManagers, mockSections } from './courses';
-import { addMockCourseEnrollment, reconcileTimetableLinks, verifyMockCourseInvite } from './courseInviteService';
-import { useMockTimetableReader } from './MockTimetableProvider';
+import { normalizeCourseName } from './courseProjectService';
+import { useMockTimetable } from './MockTimetableProvider';
 
 const CourseMembershipContext = createContext(null);
-const emptyMembership = { enrollments: [], sectionLinks: [] };
+
+// 화면은 주소의 :sectionId(문자열)와 비교하므로 id를 문자열로 둔다.
+export const toSection = (section) => ({ ...section, id: String(section.id) });
 
 export function useMockCourseRecords() {
   return useContext(CourseMembershipContext);
 }
 
+// 시간표 블록은 과목명이 같은, 참여한 분반에 자동으로 연결된다.
+function linkEntries(entries, joinedSections) {
+  return entries.flatMap((entry) => {
+    const section = joinedSections.find(({ course_name }) => normalizeCourseName(course_name) === normalizeCourseName(entry.course_name));
+    return section ? [{ entry_id: entry.id, section_id: section.id }] : [];
+  });
+}
+
 export function useMockCourseMembership() {
-  const { user } = useMockAuth();
-  const { records, commit, sections, invites } = useMockCourseRecords();
-  const readTimetable = useMockTimetableReader();
-  const membership = reconcileTimetableLinks(records.get(user.email) ?? emptyMembership, readTimetable(user.email).entries, sections);
-  const joinedIds = new Set(membership.enrollments.map(({ section_id }) => section_id));
-  const verifyInvite = (code) => verifyMockCourseInvite(code, membership.enrollments, sections, invites);
+  const { sections, reload } = useMockCourseRecords();
+  const { timetable } = useMockTimetable();
+  const joinedSections = sections.filter(({ is_owner }) => !is_owner);
+
+  async function verifyInvite(rawCode) {
+    const code = rawCode.trim();
+    if (!code) return { success: false, error: { code: 'INVITE_REQUIRED', message: '초대 코드를 입력해 주세요.' } };
+    const response = await api('GET', '/sections/invites/' + encodeURIComponent(code));
+    return response.success ? { success: true, data: { section: toSection(response.data) } } : response;
+  }
 
   return {
-    ...membership,
     sections,
-    joinedSections: sections.filter(({ id }) => joinedIds.has(id)),
+    joinedSections,
+    enrollments: joinedSections.map(({ id }) => ({ section_id: id })),
+    sectionLinks: linkEntries(timetable.entries, joinedSections),
     verifyInvite,
-    joinCourse(code, entryToLink) {
-      const result = verifyInvite(code);
-      if (result.success) {
-        commit(user.email, result.data.section, entryToLink);
-      }
-      return result;
+    async joinCourse(code) {
+      const response = await api('POST', '/sections/join', { code: code.trim() });
+      if (!response.success) return response;
+      await reload();
+      return { success: true, data: { section: toSection(response.data) } };
     },
   };
 }
 
+const blankToNull = (value) => (typeof value === 'string' && value.trim() ? value.trim() : null);
+
 export default function MockCourseMembershipProvider({ children }) {
   const { user } = useMockAuth();
-  const [records, setRecords] = useState(initialCourseMemberships);
-  const [catalog, setCatalog] = useState({ sections: mockSections, invites: mockCourseInvites, managers: mockCourseManagers });
-  const currentCatalog = useRef(catalog);
-  const readTimetable = useMockTimetableReader();
+  const [sections, setSections] = useState(null); // null: 아직 못 읽음
+
+  const reload = useCallback(async () => {
+    const response = await api('GET', '/sections');
+    if (response.success) setSections(response.data.map(toSection));
+  }, []);
 
   useEffect(() => {
-    setRecords((previous) => {
-      let next = previous;
-      for (const [email, membership] of previous) {
-        if (!membership.sectionLinks.length) continue;
-        const updated = reconcileTimetableLinks(membership, readTimetable(email).entries, catalog.sections);
-        if (updated !== membership) {
-          if (next === previous) next = new Map(previous);
-          next.set(email, updated);
-        }
-      }
-      return next;
-    });
-  }, [readTimetable, catalog.sections]);
-
-  function commit(email, section, entryToLink) {
-    setRecords((previous) => {
-      const current = previous.get(email) ?? emptyMembership;
-      const entries = readTimetable(email).entries;
-      const linkedEntry = entries.find(({ id }) => id === entryToLink?.id);
-      const activeMembership = reconcileTimetableLinks(current, entries, catalog.sections);
-      const next = addMockCourseEnrollment(activeMembership, section, linkedEntry);
-      return next === current ? previous : new Map(previous).set(email, next);
-    });
-  }
-
-  function createCourse(values) {
-    const result = createMockCourse(user, values, currentCatalog.current);
-    if (result.section) {
-      currentCatalog.current = result.catalog;
-      setCatalog(result.catalog);
+    if (!user) {
+      setSections([]);
+      return;
     }
-    return result;
+    setSections(null);
+    reload().then(() => setSections((current) => current ?? []));
+  }, [user, reload]);
+
+  async function createCourse(values) {
+    const response = await api('POST', '/sections', {
+      course_name: values.course_name?.trim(),
+      section_number: values.section_number?.trim(),
+      semester: (values.academic_year ?? '').trim() + '-' + values.term,
+      instructor: blankToNull(values.instructor),
+      day: blankToNull(values.day),
+      start: blankToNull(values.start),
+      end: blankToNull(values.end),
+      room: blankToNull(values.room),
+      description: blankToNull(values.description),
+    });
+    if (!response.success) return { error: response.error.message };
+    await reload();
+    return { section: toSection(response.data) };
   }
 
   return (
-    <CourseMembershipContext.Provider value={{ ...catalog, records, commit, createCourse }}>
+    <CourseMembershipContext.Provider value={{ sections: sections ?? [], loaded: sections !== null, reload, createCourse }}>
       {children}
     </CourseMembershipContext.Provider>
   );

@@ -1,6 +1,6 @@
 # 팀플 매칭 프론트엔드
 
-학생의 수업 시간표와 개인 일정을 바탕으로 팀플 참여, 팀 배정, 공통 회의시간 확인을 시연하는 React MVP입니다. 학생과 수업 운영자가 같은 탭에서 공통 Mock 데이터를 사용합니다.
+학생의 수업 시간표와 개인 일정을 바탕으로 팀플 참여, 팀 배정, 공통 회의시간 확인을 하는 React 앱입니다. 로그인은 Supabase Auth, 데이터·시간표 인식·매칭은 `backend`의 FastAPI 서버를 씁니다.
 
 ## 실행 환경
 
@@ -13,21 +13,33 @@ npm ci
 npm run dev
 npm run build
 npm run preview
-node --test tests/mvp-qa.test.js
+npm test
 ```
 
-개발 서버의 기본 주소는 `http://localhost:5173`입니다. Windows PowerShell에서 실행 정책이 npm 스크립트를 차단하면 `npm.cmd`를 사용하세요. 개발 서버와 빌드에는 환경 변수, 백엔드, DB, AI 키가 필요하지 않습니다. 정적 배포 시 React Router 경로를 `index.html`로 전달하는 SPA 폴백을 설정하세요. 이 프로젝트에는 lint/test npm 스크립트가 정의되어 있지 않습니다.
+개발 서버의 기본 주소는 `http://localhost:5173`입니다. Windows PowerShell에서 실행 정책이 npm 스크립트를 차단하면 `npm.cmd`를 사용하세요. 정적 배포 시 React Router 경로를 `index.html`로 전달하는 SPA 폴백을 설정하세요.
+
+### 환경 변수 (`.env.example`를 `.env`로 복사)
+
+| 이름 | 값 |
+|---|---|
+| `VITE_API_URL` | 백엔드 주소 (기본 `http://localhost:8000`). 백엔드 `CORS_ORIGINS`에 이 웹 주소를 넣어야 합니다. |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | 백엔드 `SUPABASE_URL`과 **같은** Supabase 프로젝트의 주소와 anon(public) 키. 없으면 로그인 화면이 설정 안내 오류를 보여 줍니다. |
+
+관리자(교수자) 계정은 백엔드 `.env`의 `ADMIN_EMAILS`에 로그인 이메일을 넣어 정합니다.
+
+Supabase 없이 로컬에서만 시험할 때: 백엔드를 `SUPABASE_JWT_SECRET=<임의 값>`으로 띄우고 같은 값으로 서명한 토큰(`sub`, `aud: "authenticated"`, `email`)을 개발 서버 브라우저의 `localStorage.devToken`에 넣으면 로그인된 상태로 열립니다. 이 경로는 `npm run dev`에서만 동작합니다.
 
 ## 코드 구조
 
 | 경로 | 역할 |
 |---|---|
-| `src/main.jsx`, `src/app` | 진입점, Provider 구성, 라우팅, Mock 인증 |
+| `src/main.jsx`, `src/app` | 진입점, Provider 구성, 라우팅, Supabase 로그인 |
+| `src/api` | 백엔드 호출(`api()`)과 Supabase 클라이언트 |
 | `src/layouts`, `src/config` | 공통 레이아웃, 학생·관리자 메뉴, 랜딩 콘텐츠 |
 | `src/pages`, `src/pages/admin` | 학생·공통 화면 및 수업 운영 화면 |
 | `src/components`, `src/components/admin` | 시간표, 카드, 대화상자, 상태 배지, 팀 가용시간과 운영 UI |
 | `src/timetable`, `src/projects` | 시간표·일정 검증 및 변환, 프로젝트 상태 표시 |
-| `src/mocks` | 초기 데이터, 사용자별 Provider, 시연용 인식·수업·팀플·매칭 서비스 |
+| `src/mocks` | 이름만 예전 그대로인 서버 데이터 Provider(시간표·개인 일정·분반·팀플·매칭)와 화면용 가공 함수. 가짜 데이터는 없습니다 |
 | `src/styles` | 디자인 토큰, 공통 UI와 화면별 CSS |
 
 ## 기능 및 라우팅
@@ -36,7 +48,7 @@ node --test tests/mvp-qa.test.js
 |---|---|---|
 | 공통 | `/`, `/login`, `/signup` | 서비스 소개, 로그인, 회원가입 |
 | 학생 | `/dashboard`, `/mypage` | 시간표·수업·팀 요약, 조회 전용 프로필, 공유 동의 |
-| 학생 | `/timetable/upload`, `/timetable/upload/result`, `/timetable/upload/complete` | 이미지 검증, Mock 인식·수정·저장 |
+| 학생 | `/timetable/upload`, `/timetable/upload/result`, `/timetable/upload/complete` | 이미지 검증, AI 인식(백엔드 Gemini)·수정·저장 |
 | 학생 | `/timetable`, `/busy-intervals` | 시간표 및 개인 일정 관리, 가용시간 미리보기 |
 | 학생 | `/courses/join`, `/courses`, `/courses/:sectionId` | 초대 코드 참여, 내 수업, 분반별 팀플 |
 | 학생 | `/projects`, `/projects/:projectId`, `/my-projects` | 참여 수업의 팀플, 모집형 신청·자동형 조건, 내 팀플 |
@@ -50,25 +62,24 @@ node --test tests/mvp-qa.test.js
 
 이전 주소 `/timetable/edit`는 내 시간표로 이동합니다. `/projects/new`과 `/matching-runs/:runId`는 해당 운영 계정에서 현재 관리 주소로 연결됩니다. 비로그인 사용자가 보호 경로를 열면 로그인 후 계정 권한에 맞는 같은 경로 또는 대시보드로 이동합니다. 학생의 관리자 경로, 다른 운영자의 분반·작업, 다른 학생의 팀은 권한 안내로 처리합니다. 등록된 경로 밖은 404 화면으로 처리합니다.
 
-## Mock 데이터와 시연
+## 백엔드 연결
 
-아래는 기존 코드에 정의된 가상 계정입니다.
+| 화면 | API |
+|---|---|
+| 로그인 후 내 정보 | `GET /users/me` (`is_admin`으로 관리자 화면 결정) |
+| 시간표 인식·저장, 공유 동의 | `POST /timetables/parse`, `GET·PUT /timetables/me` |
+| 개인 일정 | `GET·PUT /users/me/busy-intervals` (요일별 행을 화면에서 일정 하나로 묶음) |
+| 수업 개설·참여 | `POST /sections`, `GET /sections`, `GET /sections/invites/{code}`, `POST /sections/join` |
+| 수강생 현황(관리자) | `GET /sections/{id}/students` |
+| 팀플 | `GET /sections/{id}/projects`, `POST /projects`, `POST /projects/{id}/join` |
+| 매칭 | `POST /projects/{id}/matching-runs`, `GET /projects/{id}/matching-runs`(진행 중이면 1.5초마다 다시 읽음), `POST /matching-runs/{id}/confirm` |
+| 내 팀 | `GET /projects/{id}/teams` |
 
-| 용도 | 이메일 | 비밀번호 |
-|---|---|---|
-| 학생 | `demo@example.com` | `Teamplay123!` |
-| 운영자 | `admin@example.com` | `TeamplayAdmin123!` |
-| 다른 분반 운영자 | `admin2@example.com` | `TeamplayAdmin123!` |
-
-React Context는 현재 계정과 사용자별 시간표·일정·분반 참여를 메모리에 둡니다. 분반 ID와 시간표 블록 ID의 연결, 프로젝트 ID와 신청·매칭 작업·확정 팀의 관계는 분리됩니다. 공유 동의는 계정 단위이고, 로그인 전환 후에도 같은 탭의 작업 상태와 저장 데이터는 유지됩니다. 전체 새로고침은 Mock 계정과 편집 상태를 초기화합니다. 보호 경로는 다시 로그인한 뒤 열 수 있지만 새로고침 전에 만든 Mock 항목은 다시 생성해야 합니다. 시연에서는 실제 비밀번호나 개인정보를 입력하지 마세요.
-
-- **모집형** — 운영자로 로그인하고 자료구조 01분반의 `자료구조 스터디 팀플`에서 실행합니다. 기존 테스트 학생의 신청이 포함되어 있습니다. 같은 탭에서 학생으로 로그인해 확정 전 안내를 확인한 뒤, 운영자로 돌아가 확정하고 학생의 **내 팀**을 열 수 있습니다. 새 신청 흐름은 마감일 없는 `데이터 시각화 사례 발표`로 확인할 수 있습니다.
-- **자동형** — 학생이 데이터 시각화 01분반에 참여한 상태에서 해당 과목의 시간표 등록과 공유 동의를 확인합니다. 운영자가 `공공데이터 대시보드 팀플`을 실행하면 대상·제외 명단이 기록됩니다. 실행 이후 동의를 바꿔도 이미 만들어진 작업의 명단과 확정 팀은 그대로 조회됩니다.
-- **인식 및 매칭** — 업로드에서 확인·수정할 고정 인식 초안을 반환합니다. 개발 서버에서는 인식 실패 후 재시도를 시연할 수 있습니다. 매칭은 대상 인원을 균형 있게 나누고 고정 공통시간을 보여 줍니다. 실행 실패와 결과 생성 실패를 선택해 새 작업 재시도도 시연할 수 있습니다. 실제 AI 인식과 OR-Tools 최적화는 백엔드 담당입니다.
+시간표 블록은 과목명이 같은(공백 무시) 참여 분반에 자동으로 연결됩니다.
 
 ## 범위와 다음 단계
 
-시연용 수업·분반, 초대 코드, 수강생과 학생·관리자 목록은 실제 백엔드 계약이 필요합니다. 프로필 수정, 수업 참여 승인·탈퇴, 신청 취소, 팀플 수정, 실시간 회의 예약·캘린더·알림, 구독·결제는 현재 MVP 범위 밖입니다. 브라우저의 Mock 권한 제한과 샘플 계정은 시연용이고, 실제 권한은 서버에서 검증합니다.
+알림, 프로필 수정, 수업 참여 승인·탈퇴, 신청 취소, 팀플 수정, 실시간 회의 예약·캘린더, 구독·결제는 현재 범위 밖입니다. 권한은 모두 서버에서 검증합니다.
 
 - [백엔드 API 연동 문서](docs/API_INTEGRATION.md)
 - [검수 및 테스트 보고서](docs/QA_REPORT.md)
