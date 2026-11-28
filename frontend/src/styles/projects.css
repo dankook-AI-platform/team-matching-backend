@@ -1,0 +1,80 @@
+.project-breadcrumb {
+  flex-wrap: wrap;
+}
+
+.project-detail-grid,
+.project-detail-grid__main,
+.project-panel {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: 0.75rem;
+}
+
+.project-detail-grid,
+.project-detail-grid__main {
+  gap: 1rem;
+}
+
+.project-detail-grid {
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@container (min-width: 44rem) {
+  .project-detail-grid {
+    grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  }
+}
+
+.project-panel > .course-page__note,
+.project-panel > .registration-intro {
+  margin: 0;
+}
+
+.project-panel > .button {
+  justify-self: start;
+}
+
+.project-panel .course-section-info dd,
+.project-card--personal .course-section-info dd {
+  word-break: keep-all;
+}
+
+.project-progress .registration-stepper {
+  padding: 0.25rem 0;
+  border: 0;
+  box-shadow: none;
+}
+
+.my-projects-summary {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+}
+
+.my-projects-course-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.my-projects-course-filter select {
+  max-width: 100%;
+  padding: 0.4375rem 0.625rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.project-card__actions {
+  align-self: end;
+}
+
+.course-project-card .project-card__title > .course-page__note {
+  margin-top: 0.25rem;
+}

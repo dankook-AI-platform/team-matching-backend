@@ -1,0 +1,15 @@
+# Local tool caches
+/.vite/
+/.cache/
+/.vercel/
+
+# Generated test and verification output
+/coverage/
+/test-results/
+/playwright-report/
+/.mvp-qa/
+
+# Local scratch files and logs
+/.tmp/
+/tmp/
+/*.log

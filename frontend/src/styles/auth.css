@@ -1,0 +1,82 @@
+.auth-panel {
+  width: min(100%, 29rem);
+  margin-inline: auto;
+}
+
+.auth-intro {
+  margin: 0;
+  color: var(--color-text-muted);
+  word-break: keep-all;
+}
+
+.auth-form {
+  display: grid;
+  gap: 1rem;
+  margin-block: 1.5rem;
+}
+
+.auth-field {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.auth-field label {
+  font-weight: 600;
+}
+
+.auth-field__control {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.auth-field__control input {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.auth-field__control input[aria-invalid='true'] {
+  border-color: var(--color-error);
+}
+
+.auth-field__control .button {
+  flex-shrink: 0;
+  min-width: 4.75rem;
+}
+
+.auth-error {
+  margin: 0;
+  color: var(--color-error);
+  font-size: 0.9375rem;
+}
+
+.auth-demo {
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-control);
+  background: var(--color-accent-surface);
+  font-size: 0.9375rem;
+}
+
+.auth-demo p {
+  margin: 0.25rem 0 0;
+  color: var(--color-text-muted);
+}
+
+.auth-demo span {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.auth-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-top: 1.25rem;
+  font-weight: 600;
+}
