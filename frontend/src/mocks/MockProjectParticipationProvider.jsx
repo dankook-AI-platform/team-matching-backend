@@ -1,5 +1,6 @@
 // 이름은 예전 그대로지만 실제 데이터다: 내 분반들의 팀플·수강생·매칭 실행·확정 팀을 백엔드에서 읽는다.
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { readCache, writeCache } from '../api/cache';
 import { api } from '../api/client';
 import { useMockAuth } from '../app/MockAuthProvider';
 import { getJoinedProject, toStudentProject } from './courseProjectService';
@@ -86,13 +87,19 @@ export default function MockProjectParticipationProvider({ children }) {
     if (request === latest.current) {
       setData(next);
       setLoaded(true);
+      if (user) writeCache(user.id, 'projects', { ...next, rosters: [...next.rosters] });
     }
-  }, [sections]);
+  }, [sections, user]);
 
   useEffect(() => {
     if (user) {
+      const cached = readCache(user.id, 'projects');
+      if (cached) {
+        setData({ ...cached, rosters: new Map(cached.rosters) });
+        setLoaded(true);
+      }
       if (sectionsLoaded) reload();
-      else setLoaded(false); // 다른 계정 데이터가 잠깐 보이지 않게
+      else if (!cached) setLoaded(false); // 다른 계정 데이터가 잠깐 보이지 않게
     } else {
       setData(empty);
       setLoaded(true);

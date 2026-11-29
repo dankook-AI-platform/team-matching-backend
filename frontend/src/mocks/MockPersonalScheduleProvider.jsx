@@ -1,5 +1,6 @@
 // 이름은 예전 그대로지만 실제 데이터다: 개인 일정을 백엔드(/users/me/busy-intervals)에 요일별로 저장한다.
 import { createContext, useContext, useEffect, useState } from 'react';
+import { readCache, writeCache } from '../api/cache';
 import { api } from '../api/client';
 import { useMockAuth } from '../app/MockAuthProvider';
 import { expandPersonalSchedules } from '../timetable/personalSchedule';
@@ -38,15 +39,22 @@ export default function MockPersonalScheduleProvider({ children }) {
       setSchedules([]);
       return;
     }
+    setSchedules(readCache(user.id, 'schedules') ?? []);
     api('GET', '/users/me/busy-intervals').then((response) => {
-      if (response.success) setSchedules(groupIntervals(response.data));
+      if (!response.success) return;
+      const next = groupIntervals(response.data);
+      setSchedules(next);
+      writeCache(user.id, 'schedules', next);
     });
   }, [user]);
 
   async function update(change) {
     const response = await api('PUT', '/users/me/busy-intervals', { intervals: toIntervals(change(schedules)) });
-    if (response.success) setSchedules(groupIntervals(response.data));
-    else window.alert(response.error.message);
+    if (response.success) {
+      const next = groupIntervals(response.data);
+      setSchedules(next);
+      writeCache(user.id, 'schedules', next);
+    } else window.alert(response.error.message);
     return response;
   }
 

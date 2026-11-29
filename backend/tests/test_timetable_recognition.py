@@ -107,3 +107,16 @@ def test_no_blocks_means_fallback():
     blank = io.BytesIO()
     Image.new("RGB", (100, 100), (255, 255, 255)).save(blank, format="PNG")
     assert align(detect(blank.getvalue()), _recognized()) is None
+
+
+def test_pixel_result_is_dropped_when_it_disagrees_with_ai():
+    """다크 모드 캡처 등에서 픽셀 검출이 블록을 잘게 쪼개면, 보정하지 않고 AI 값을 쓴다."""
+    from app.domains.timetables.block_detector import Block, Detection, HourGrid
+    from app.domains.timetables.service import _detection_agrees
+
+    recognized = _recognized()
+    shredded = Detection(
+        [Block(0, y, 10, y + 5, 0, False) for y in range(0, 400, 10)], (400, H), HourGrid(10, 50, 3)
+    )
+    assert not _detection_agrees(shredded, recognized)
+    assert _detection_agrees(detect(_draw(BLOCKS)), recognized)

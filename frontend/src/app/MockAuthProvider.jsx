@@ -1,6 +1,7 @@
 // 이름은 예전 그대로지만 실제 로그인이다: Supabase Auth로 로그인하고, 백엔드 /users/me로 이름·관리자 여부를 받는다.
 import { createContext, startTransition, useCallback, useContext, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { clearCache } from '../api/cache';
 import { api, hasDevToken, supabase } from '../api/client';
 
 const MockAuthContext = createContext(null);
@@ -84,6 +85,7 @@ export default function MockAuthProvider({ children }) {
     const subscription = supabase?.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
         writeCachedMe(null);
+        clearCache();
         setUser(null);
       }
     }).data.subscription;
@@ -110,6 +112,7 @@ export default function MockAuthProvider({ children }) {
 
   async function logout() {
     writeCachedMe(null);
+    clearCache();
     await supabase?.auth.signOut();
     try {
       localStorage.removeItem('devToken');

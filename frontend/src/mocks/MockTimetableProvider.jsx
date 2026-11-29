@@ -1,5 +1,6 @@
 // 이름은 예전 그대로지만 실제 데이터다: 내 시간표를 백엔드(/timetables/me)에서 읽고 저장한다.
 import { createContext, useContext, useEffect, useState } from 'react';
+import { readCache, writeCache } from '../api/cache';
 import { api } from '../api/client';
 import { useMockAuth } from '../app/MockAuthProvider';
 
@@ -21,8 +22,11 @@ export default function MockTimetableProvider({ children }) {
       setTimetable(emptyTimetable);
       return;
     }
+    setTimetable(readCache(user.id, 'timetable') ?? emptyTimetable);
     api('GET', '/timetables/me').then((response) => {
-      if (response.success) setTimetable(response.data);
+      if (!response.success) return;
+      setTimetable(response.data);
+      writeCache(user.id, 'timetable', response.data);
     });
   }, [user]);
 
@@ -32,7 +36,10 @@ export default function MockTimetableProvider({ children }) {
       share_consent: next.share_consent,
       entries: next.entries.map(toInput),
     });
-    if (response.success) setTimetable(response.data);
+    if (response.success) {
+      setTimetable(response.data);
+      writeCache(user.id, 'timetable', response.data);
+    }
     return response;
   }
 

@@ -17,11 +17,17 @@
   white-space: pre-wrap;
 }
 
+/* 학생에게 불러 주거나 화면에 띄우는 코드라 크고 또렷하게 */
 .admin-invite-code {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--color-border);
+  padding: 0.625rem 1.125rem;
+  border: 2px dashed hsl(245 60% 70%);
   border-radius: var(--radius-control);
-  background: var(--color-background);
+  background: var(--color-accent-surface);
+  color: var(--color-accent);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: 0.2em;
   user-select: all;
 }
 
