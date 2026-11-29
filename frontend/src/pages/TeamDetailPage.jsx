@@ -1,4 +1,5 @@
-import { CircleUserRound } from 'lucide-react';
+import { CircleUserRound, Mail } from 'lucide-react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useMockAuth } from '../app/MockAuthProvider';
 import EmptyState from '../components/EmptyState';
@@ -93,14 +94,18 @@ function AssignedTeam({ team, project, userId }) {
       <section className="card course-page__panel admin-stack" aria-labelledby="my-team-members">
         <h2 id="my-team-members">팀원</h2>
         <ul className="team-members" role="list">
-          {team.members.map(({ user_id, display_name }) => (
+          {team.members.map(({ user_id, display_name, email }) => (
             <li key={user_id}>
               <CircleUserRound size={26} aria-hidden="true" />
-              <span>{display_name}</span>
+              <span className="team-member__text">
+                <span>{display_name}</span>
+                {email && <a className="team-member__email" href={'mailto:' + email}>{email}</a>}
+              </span>
               {userId === user_id && <span className="course-status-badge">나</span>}
             </li>
           ))}
         </ul>
+        <TeamContact members={team.members} userId={userId} />
       </section>
       <div className="team-availability-grid">
         <section className="card course-page__panel admin-stack" aria-labelledby="team-common-time">
@@ -115,6 +120,30 @@ function AssignedTeam({ team, project, userId }) {
         </section>
       </div>
     </>
+  );
+}
+
+// 확정된 팀원에게만 보이는 연락처: 메일 앱으로 한 번에 보내거나 주소를 복사해 단톡방 초대 등에 쓴다
+function TeamContact({ members, userId }) {
+  const [copied, setCopied] = useState('');
+  const others = members.filter(({ user_id, email }) => user_id !== userId && email).map(({ email }) => email);
+  if (!others.length) return null;
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(others.join(', '));
+      setCopied('팀원 이메일을 복사했습니다.');
+    } catch {
+      setCopied('복사하지 못했습니다. 주소를 직접 선택해 복사해 주세요.');
+    }
+  }
+
+  return (
+    <div className="course-page__heading">
+      <a className="button" href={'mailto:' + others.join(',')}><Mail size={16} aria-hidden="true" /> 팀원에게 메일 보내기</a>
+      <button className="button button--secondary" type="button" onClick={copy}>이메일 모두 복사</button>
+      {copied && <span className="registration-intro" role="status">{copied}</span>}
+    </div>
   );
 }
 

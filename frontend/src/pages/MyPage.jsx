@@ -1,6 +1,6 @@
 import { CircleUserRound, LogOut } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { useMockAuth, useMockLogout } from '../app/MockAuthProvider';
 import PageFrame from '../components/PageFrame';
 import SharingConsentDialog from '../components/SharingConsentDialog';
@@ -100,6 +100,34 @@ function SharingConsentPanel({ consented }) {
   );
 }
 
+// 교수자: 운영자에게 받은 인증 코드를 넣으면 이 계정이 수업을 여는 관리자 계정이 된다 (배포 설정 변경 없이)
+function ProfessorCodePanel() {
+  const { becomeProfessor } = useMockAuth();
+  const navigate = useNavigate();
+  const [error, setError] = useState('');
+
+  async function submit(event) {
+    event.preventDefault();
+    const code = new FormData(event.currentTarget).get('professorCode');
+    const response = await becomeProfessor(code);
+    if (response.success) navigate('/admin', { replace: true });
+    else setError(response.error.message);
+  }
+
+  return (
+    <section className="card course-page__panel admin-stack" aria-labelledby="professor-code-title">
+      <h2 id="professor-code-title">교수자 인증</h2>
+      <p className="registration-intro">수업을 개설하려는 교수·조교는 운영자에게 받은 교수자 인증 코드를 입력하세요.</p>
+      <form className="invite-code-form" onSubmit={submit}>
+        <label className="visually-hidden" htmlFor="professor-code">교수자 인증 코드</label>
+        <input id="professor-code" name="professorCode" autoComplete="off" required maxLength={100} placeholder="교수자 인증 코드" />
+        <button className="button" type="submit">인증</button>
+      </form>
+      {error && <p className="registration-error" role="alert">{error}</p>}
+    </section>
+  );
+}
+
 export default function MyPage() {
   const { user } = useMockAuth();
   const logout = useMockLogout();
@@ -114,6 +142,7 @@ export default function MyPage() {
       <ProfileSummary user={user} managesCourses={managesCourses} />
       {managesCourses ? <AdminActivity /> : <StudentActivity timetable={timetable} />}
       <SharingConsentPanel consented={timetable.share_consent} />
+      {!managesCourses && <ProfessorCodePanel />}
       <div>
         <button className="button button--secondary mypage-logout" type="button" onClick={logout}>
           <LogOut size={17} aria-hidden="true" /> 로그아웃

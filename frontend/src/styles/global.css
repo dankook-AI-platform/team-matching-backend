@@ -154,3 +154,13 @@ textarea {
   place-items: center;
   color: var(--color-text-muted);
 }
+
+/* 화면에는 숨기고 스크린리더에는 읽히게 */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

@@ -20,7 +20,7 @@ export function useMockCourseProjects() {
   const { user } = useMockAuth();
   const { joinedSections, sections } = useMockCourseMembership();
   const { timetable } = useMockTimetable();
-  const { projects, teams, apply } = useMockProjectData();
+  const { projects, teams, apply, cancelApplication } = useMockProjectData();
   return {
     joinedSections,
     sections,
@@ -29,6 +29,7 @@ export function useMockCourseProjects() {
       .map((project) => toStudentProject({ project, section, timetable, teams, userId: user.id }))),
     getProjectAccess: (projectId) => getJoinedProject(projectId, joinedSections, projects),
     applyToProject: (projectId) => apply(projectId),
+    cancelApplication,
   };
 }
 
@@ -139,6 +140,18 @@ export default function MockProjectParticipationProvider({ children }) {
       });
       return response.success ? { project: response.data } : { error: response.error.message };
     },
+    cancelApplication: (projectId) => mutate('DELETE', '/projects/' + projectId + '/join'),
+    async updateProject(projectId, values) {
+      const response = await mutate('PUT', '/projects/' + projectId, {
+        title: (values.title ?? '').trim(),
+        team_size: Number(values.team_size),
+        min_meeting_minutes: Number(values.min_meeting_minutes),
+        deadline: values.deadline ? values.deadline + ':00+09:00' : null,
+      });
+      return response.success ? { project: response.data } : { error: response.error.message };
+    },
+    deleteProject: (projectId) => mutate('DELETE', '/projects/' + projectId),
+    reopenProject: (projectId) => mutate('POST', '/projects/' + projectId + '/reopen'),
     startMatching: (sectionId, projectId) => mutate('POST', '/projects/' + projectId + '/matching-runs'),
     confirmMatching: (sectionId, projectId, runId) => mutate('POST', '/matching-runs/' + runId + '/confirm'),
   };

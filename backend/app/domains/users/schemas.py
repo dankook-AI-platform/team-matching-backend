@@ -14,6 +14,10 @@ class UserOut(BaseModel):
     is_admin: bool = False  # 수업을 열 수 있는 관리자(교수자)
 
 
+class ProfessorCodeIn(BaseModel):
+    code: Annotated[str, Field(min_length=1, max_length=100)]
+
+
 class BusyIntervalIn(TimeRange):
     label: Annotated[str, Field(min_length=1, max_length=50)]  # 예: 아르바이트, 통학
     type: Annotated[str, Field(max_length=20)] = "other"  # 화면 색 구분

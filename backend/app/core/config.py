@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.5-flash-lite,gemini-3.5-flash"  # 앞에서부터 시도, 과부하면 다음
     gemini_timeout_seconds: float = 20.0  # 모델 하나당. 모델 2개면 최악 40초
     admin_emails: str = ""  # 수업을 열 수 있는 관리자(교수자) 이메일, 쉼표로 여러 개
+    professor_code: str = ""  # 교수자가 마이페이지에서 입력하면 관리자가 되는 코드. 비우면 이 방법은 꺼진다
     cors_origins: str = "http://localhost:5173,http://localhost:3000"
 
     max_image_bytes: int = 10 * 1024 * 1024

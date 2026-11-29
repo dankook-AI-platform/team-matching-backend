@@ -6,6 +6,7 @@ class TeamMemberOut(BaseModel):
     display_name: str
     has_timetable: bool
     role: str | None = None  # 이 팀플에서 고른 역할
+    email: str | None = None  # 확정된 팀에서만 채운다 (팀원끼리 연락용)
 
 
 class MeetingSlot(BaseModel):

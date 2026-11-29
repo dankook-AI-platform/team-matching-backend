@@ -64,7 +64,7 @@ export function AdminMatchingResultIndexPage() {
 }
 
 function ResultContent({ section, project, run }) {
-  const { confirmMatching } = useMockProjectData();
+  const { confirmMatching, reopenProject } = useMockProjectData();
   const [dialog, setDialog] = useState(null);
   const [error, setError] = useState(null);
   const submitted = useRef(false);
@@ -124,6 +124,13 @@ function ResultContent({ section, project, run }) {
           }}>매칭 결과 확정</button>
         )}
         {run.status === 'confirmed' && <p className="registration-intro" role="status">확정이 완료되었습니다. 참여 학생은 본인의 팀과 추천 회의시간을 확인할 수 있습니다.</p>}
+        {run.status === 'confirmed' && (
+          <button className="button button--secondary" type="button" onClick={async () => {
+            if (!window.confirm('확정을 취소하고 재편성할까요? 학생들에게 보이던 팀이 사라지고, 이 결과를 다시 확정하거나 새로 매칭할 수 있습니다.')) return;
+            const response = await reopenProject(project.id);
+            setError(response.success ? null : response.error.message);
+          }}>확정 취소 · 재편성</button>
+        )}
       </div>
       {dialog === 'confirm' && (
         <ReviewDialog title="매칭 결과 최종 확정" onClose={() => setDialog(null)}>

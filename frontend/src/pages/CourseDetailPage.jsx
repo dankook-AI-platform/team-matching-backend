@@ -1,9 +1,10 @@
 import { ArrowLeft } from 'lucide-react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import CourseProjectList from '../components/CourseProjectList';
 import CourseSectionInfo, { CourseStatusBadge } from '../components/CourseSectionInfo';
 import PageFrame from '../components/PageFrame';
 import { getCourseAccess } from '../mocks/courseProjectService';
+import { useMockCourseMembership } from '../mocks/MockCourseMembershipProvider';
 import { useMockCourseProjects } from '../mocks/MockProjectParticipationProvider';
 import { describeSection } from '../timetable/timetableManagement';
 
@@ -18,6 +19,24 @@ function CourseProjectSummary({ projects }) {
       <div className="card"><dt>내가 참여 중인 팀플</dt><dd>{participating}개</dd></div>
       <div className="card"><dt>내가 배정받은 확정 팀</dt><dd>{confirmed}개</dd></div>
     </dl>
+  );
+}
+
+function LeaveCourseButton({ section }) {
+  const { leaveCourse } = useMockCourseMembership();
+  const navigate = useNavigate();
+
+  async function leave() {
+    if (!window.confirm(describeSection(section) + '에서 나갈까요? 아직 매칭 전인 팀플 신청도 함께 취소됩니다.')) return;
+    const response = await leaveCourse(section.id);
+    if (response.success) navigate('/courses', { replace: true });
+    else window.alert(response.error.message);
+  }
+
+  return (
+    <div>
+      <button className="button button--secondary" type="button" onClick={leave}>수업 나가기</button>
+    </div>
   );
 }
 
@@ -59,6 +78,7 @@ export default function CourseDetailPage() {
           <CourseStatusBadge />
         </div>
         <CourseSectionInfo section={section} showName={false} />
+        <LeaveCourseButton section={section} />
       </header>
       {listFailed ? (
         <section className="card course-page__panel" aria-labelledby="course-projects-error">

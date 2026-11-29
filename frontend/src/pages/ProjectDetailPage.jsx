@@ -13,7 +13,7 @@ import { useMockTimetable } from '../mocks/MockTimetableProvider';
 import { getProjectStep } from '../projects/projectStatus';
 import { describeSection } from '../timetable/timetableManagement';
 
-function ProjectDetails({ project, applyToProject }) {
+function ProjectDetails({ project, applyToProject, cancelApplication }) {
   const { timetable } = useMockTimetable();
   const { schedules } = useMockPersonalSchedules();
   const [dialog, setDialog] = useState(null);
@@ -27,6 +27,12 @@ function ProjectDetails({ project, applyToProject }) {
     submitted.current = false;
     setFeedback(null);
     setDialog('apply');
+  }
+
+  async function cancel() {
+    if (!window.confirm('팀플 참여 신청을 취소할까요? 모집 기간 안에는 다시 신청할 수 있습니다.')) return;
+    const response = await cancelApplication(project.id);
+    setFeedback(response.success ? { message: '신청을 취소했습니다.' } : { error: response.error.message });
   }
 
   async function confirmApplication() {
@@ -74,7 +80,7 @@ function ProjectDetails({ project, applyToProject }) {
             onChangeConsent={() => setDialog('consent')}
           />
         </div>
-        <ProjectParticipationPanel project={project} feedback={feedback} onApply={openApplication} />
+        <ProjectParticipationPanel project={project} feedback={feedback} onApply={openApplication} onCancel={cancel} />
       </div>
       <section className="card course-page__panel project-panel project-progress" aria-labelledby="project-progress">
         <h2 id="project-progress">팀플 진행 과정</h2>
@@ -101,7 +107,7 @@ function ProjectDetails({ project, applyToProject }) {
 export default function ProjectDetailPage() {
   const { projectId } = useParams();
   const [searchParams] = useSearchParams();
-  const { projects, getProjectAccess, applyToProject } = useMockCourseProjects();
+  const { projects, getProjectAccess, applyToProject, cancelApplication } = useMockCourseProjects();
   const access = getProjectAccess(projectId);
   if (!access.success) {
     return (
@@ -128,5 +134,5 @@ export default function ProjectDetailPage() {
   }
 
   const project = projects.find(({ id }) => id === access.data.project.id);
-  return <ProjectDetails key={project.id} project={project} applyToProject={applyToProject} />;
+  return <ProjectDetails key={project.id} project={project} applyToProject={applyToProject} cancelApplication={cancelApplication} />;
 }

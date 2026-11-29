@@ -1,7 +1,7 @@
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.models import MatchingRun, Project, ProjectApplicant, ProjectMemberRole
+from app.models import MatchingRun, Project, ProjectApplicant, ProjectMemberRole, Team, TeamMember
 
 
 def get_project(db: Session, project_id: int) -> Project | None:
@@ -46,3 +46,16 @@ def list_section_projects(db: Session, section_id: int) -> list[Project]:
 
 def list_runs(db: Session, project_id: int) -> list[MatchingRun]:
     return list(db.scalars(select(MatchingRun).where(MatchingRun.project_id == project_id).order_by(MatchingRun.id)))
+
+
+def delete_projects(db: Session, project_ids: list[int]) -> None:
+    """팀플과 신청·역할·매칭·팀을 지운다. DB마다 연쇄 삭제 지원이 달라 자식부터 직접 지운다."""
+    if not project_ids:
+        return
+    team_ids = select(Team.id).where(Team.project_id.in_(project_ids))
+    db.execute(delete(TeamMember).where(TeamMember.team_id.in_(team_ids)))
+    db.execute(delete(Team).where(Team.project_id.in_(project_ids)))
+    db.execute(delete(MatchingRun).where(MatchingRun.project_id.in_(project_ids)))
+    db.execute(delete(ProjectApplicant).where(ProjectApplicant.project_id.in_(project_ids)))
+    db.execute(delete(ProjectMemberRole).where(ProjectMemberRole.project_id.in_(project_ids)))
+    db.execute(delete(Project).where(Project.id.in_(project_ids)))

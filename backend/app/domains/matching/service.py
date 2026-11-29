@@ -184,6 +184,23 @@ def get_run(db: Session, user: User, run_id: int) -> MatchingRunOut:
     return to_out(run, project)
 
 
+def reopen_project(db: Session, user: User, project_id: int) -> MatchingRunOut:
+    """확정을 되돌려 다시 편성할 수 있게 한다. 확정된 팀을 지우고, 그 매칭 결과는 '완료' 상태로 남겨 다시 확정하거나 새로 매칭할 수 있다."""
+    project = get_project_or_404(db, project_id)
+    require_owner(project, user)
+    if project.status != "confirmed":
+        raise bad_request("NOT_CONFIRMED", "확정된 팀플만 재편성할 수 있습니다.")
+    team_ids = [t.id for t in db.query(Team).filter(Team.project_id == project.id)]
+    db.query(TeamMember).filter(TeamMember.team_id.in_(team_ids)).delete(synchronize_session=False)
+    db.query(Team).filter(Team.project_id == project.id).delete(synchronize_session=False)
+    run = db.query(MatchingRun).filter(MatchingRun.project_id == project.id, MatchingRun.status == "confirmed").first()
+    if run is not None:
+        run.status = "done"
+    project.status = "closed"
+    db.commit()
+    return to_out(run, project) if run else None
+
+
 def list_runs(db: Session, user: User, project_id: int) -> list[MatchingRunOut]:
     project = get_project_or_404(db, project_id)
     require_owner(project, user)

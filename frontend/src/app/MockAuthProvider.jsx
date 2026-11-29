@@ -107,7 +107,16 @@ export default function MockAuthProvider({ children }) {
     if (!supabase) return { error: notConfigured };
     const { error } = await supabase.auth.signUp({ email: email.trim(), password, options });
     if (!error) return {};
-    return { error: /registered|exists/i.test(error.message) ? '이미 가입한 이메일입니다.' : error.message };
+    if (/registered|exists/i.test(error.message)) return { error: '이미 가입한 이메일입니다.' };
+    // Supabase 무료 메일은 시간당 발송 한도가 있다
+    if (/rate limit/i.test(error.message)) return { error: '가입 요청이 많아 지금은 인증 메일을 보낼 수 없습니다. 잠시 후 다시 시도하거나 운영자에게 문의해 주세요.' };
+    return { error: error.message };
+  }
+
+  async function becomeProfessor(code) {
+    const response = await api('POST', '/users/me/professor', { code });
+    if (response.success) await loadMe();
+    return response;
   }
 
   async function logout() {
@@ -124,7 +133,7 @@ export default function MockAuthProvider({ children }) {
 
   if (!ready) return <p className="app-loading" role="status">불러오는 중…</p>;
   return (
-    <MockAuthContext.Provider value={{ user, login, signup, logout, refreshUser: loadMe }}>
+    <MockAuthContext.Provider value={{ user, login, signup, logout, becomeProfessor, refreshUser: loadMe }}>
       {children}
     </MockAuthContext.Provider>
   );
