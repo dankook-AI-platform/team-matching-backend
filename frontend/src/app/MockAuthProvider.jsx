@@ -22,16 +22,47 @@ export function useMockLogout() {
 
 const notConfigured = 'Supabase 설정(VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY)이 없어 로그인할 수 없습니다.';
 
+// 새로고침 때 서버 응답(첫 요청은 서버가 켜지느라 느릴 수 있음)을 기다리지 않도록 마지막 내 정보를 기억해 둔다.
+// 이름·이메일·관리자 여부뿐이고, 권한은 서버가 매 요청 다시 확인한다.
+const ME_KEY = 'teamMatching.me';
+
+function readCachedMe(userId) {
+  try {
+    const me = JSON.parse(localStorage.getItem(ME_KEY));
+    return me && me.id === userId ? me : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedMe(me) {
+  try {
+    if (me) localStorage.setItem(ME_KEY, JSON.stringify(me));
+    else localStorage.removeItem(ME_KEY);
+  } catch {
+    // 저장소를 못 쓰는 환경이면 매번 서버에서 받는다
+  }
+}
+
+const sameUser = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
 export default function MockAuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(false);
 
   const loadMe = useCallback(async () => {
     const response = await api('GET', '/users/me');
-    const me = response.success
-      ? { id: response.data.id, email: response.data.email ?? '', name: response.data.display_name, is_admin: response.data.is_admin }
-      : null;
-    setUser(me);
+    if (!response.success) {
+      // 로그인이 풀린 경우만 비운다. 서버가 잠깐 느리거나 실패하면 기억해 둔 정보로 계속 쓴다.
+      if (response.error.code === 'UNAUTHORIZED') {
+        writeCachedMe(null);
+        setUser(null);
+      }
+      return null;
+    }
+    const me = { id: response.data.id, email: response.data.email ?? '', name: response.data.display_name, is_admin: response.data.is_admin };
+    writeCachedMe(me);
+    setUser((current) => (sameUser(current, me) ? current : me));
     return me;
   }, []);
 
@@ -39,12 +70,22 @@ export default function MockAuthProvider({ children }) {
     let active = true;
     async function restore() {
       const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+      const cached = session && readCachedMe(session.user.id);
+      if (cached) {
+        setUser(cached);
+        setReady(true);
+        loadMe(); // 바뀐 게 있으면 뒤에서 갱신
+        return;
+      }
       if (session || hasDevToken()) await loadMe();
       if (active) setReady(true);
     }
     restore();
     const subscription = supabase?.auth.onAuthStateChange((event) => {
-      if (event === 'SIGNED_OUT') setUser(null);
+      if (event === 'SIGNED_OUT') {
+        writeCachedMe(null);
+        setUser(null);
+      }
     }).data.subscription;
     return () => {
       active = false;
@@ -68,6 +109,7 @@ export default function MockAuthProvider({ children }) {
   }
 
   async function logout() {
+    writeCachedMe(null);
     await supabase?.auth.signOut();
     try {
       localStorage.removeItem('devToken');
@@ -77,7 +119,7 @@ export default function MockAuthProvider({ children }) {
     setUser(null);
   }
 
-  if (!ready) return null;
+  if (!ready) return <p className="app-loading" role="status">불러오는 중…</p>;
   return (
     <MockAuthContext.Provider value={{ user, login, signup, logout, refreshUser: loadMe }}>
       {children}

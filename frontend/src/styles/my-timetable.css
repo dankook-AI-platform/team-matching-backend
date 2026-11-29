@@ -115,8 +115,9 @@
 .managed-course h3 {
   margin: 0;
   padding: 0.5rem 0.625rem;
-  border-inline-start: 3px solid hsl(var(--event-hue) 48% 43%);
-  background: hsl(var(--event-hue) 68% 94%);
+  border-inline-start: 4px solid hsl(var(--event-hue) 75% 55%);
+  background: hsl(var(--event-hue) 90% 88%);
+  color: hsl(var(--event-hue) 60% 16%);
   overflow-wrap: anywhere;
   font-size: 0.9375rem;
 }

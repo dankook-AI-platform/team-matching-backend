@@ -8,8 +8,6 @@
 
 from dataclasses import dataclass
 
-from ortools.sat.python import cp_model
-
 from app.matching.common.availability import common_free
 from app.matching.common.timegrid import ALL_SLOTS
 
@@ -48,6 +46,8 @@ def optimize_teams(
     users = sorted(free_by_user)
     slots = sorted(ALL_SLOTS)
     teams = range(len(sizes))
+
+    from ortools.sat.python import cp_model  # 무거운 라이브러리라 매칭할 때만 불러온다 (서버 시작 시간 단축)
 
     model = cp_model.CpModel()
     x = {(s, t): model.NewBoolVar(f"x_{s}_{t}") for s in range(len(users)) for t in teams}
@@ -108,6 +108,8 @@ def optimize_teams(
 
 
 def _solve(model, x, users, teams, seed: int, seconds: float) -> list[list[str]] | None:
+    from ortools.sat.python import cp_model
+
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = seconds
     solver.parameters.num_workers = 1  # 같은 입력이면 같은 결과

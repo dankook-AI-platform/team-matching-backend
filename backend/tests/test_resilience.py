@@ -4,7 +4,6 @@ import httpx
 import pytest
 from google.genai import errors
 
-from app.ai import gemini_recognizer
 from app.ai.gemini_recognizer import GeminiTimetableRecognizer
 from app.ai.timetable_recognizer import RecognizedTimetable
 from app.core.database import SessionLocal
@@ -14,9 +13,8 @@ from app.models import MatchingRun, Project
 from tests.conftest import auth
 
 
-def _recognizer(monkeypatch, outcomes):
+def _recognizer(outcomes):
     """outcomes를 차례로 돌려주거나 던지는 가짜 호출, 호출된 모델 목록을 남긴다."""
-    monkeypatch.setattr(gemini_recognizer.time, "sleep", lambda _: None)
     recognizer = object.__new__(GeminiTimetableRecognizer)
     recognizer._models = ["lite", "flash"]
     calls = []
@@ -36,25 +34,25 @@ def overload():
     return errors.ServerError(503, {"error": {"message": "overloaded"}})
 
 
-def test_overload_retries_one_more_round(monkeypatch):
+def test_overload_falls_back_to_next_model():
     result = RecognizedTimetable(semester=None, blocks=[])
-    recognizer, calls = _recognizer(monkeypatch, [overload(), overload(), result])
+    recognizer, calls = _recognizer([overload(), result])
     assert recognizer.recognize(b"x", "image/png") is result
-    assert calls == ["lite", "flash", "lite"]
+    assert calls == ["lite", "flash"]
 
 
-def test_gives_up_after_retry_round(monkeypatch):
-    recognizer, calls = _recognizer(monkeypatch, [overload()] * 4)
+def test_each_model_is_tried_once_then_gives_up():
+    recognizer, calls = _recognizer([overload(), httpx.ReadTimeout("t")])
     with pytest.raises(AppError) as exc:
         recognizer.recognize(b"x", "image/png")
-    assert exc.value.code == "AI_RECOGNITION_FAILED" and len(calls) == 4
+    assert exc.value.code == "AI_RECOGNITION_FAILED" and calls == ["lite", "flash"]
 
 
-def test_timeout_does_not_retry_round(monkeypatch):
-    recognizer, calls = _recognizer(monkeypatch, [httpx.ReadTimeout("t")] * 2)
+def test_bad_request_stops_without_trying_other_models():
+    recognizer, calls = _recognizer([ValueError("bad schema")])
     with pytest.raises(AppError):
         recognizer.recognize(b"x", "image/png")
-    assert calls == ["lite", "flash"]
+    assert calls == ["lite"]
 
 
 def test_interrupted_runs_are_failed_on_startup(client):
