@@ -69,9 +69,15 @@ export function MatchingJobStatus({ run }) {
         <h2>{active ? (run.status === 'queued' ? '팀 매칭 작업 대기 중' : '팀 매칭 진행 중') : '팀 매칭 실패'}</h2>
       </div>
       {active ? (
-        <p className="registration-intro" role="status">
-          서버에서 계산 중입니다. 다른 화면으로 이동해도 계속 진행됩니다.
-        </p>
+        <>
+          <div className="matching-progress">
+            <progress max={100} value={run.progress ?? 0} aria-label="매칭 진행률" />
+            <span>{run.progress ?? 0}%</span>
+          </div>
+          <p className="registration-intro" role="status">
+            서버에서 계산 중입니다. 다른 화면으로 이동해도 계속 진행됩니다.
+          </p>
+        </>
       ) : <p className="registration-error" role="alert">{run.error_message}</p>}
       <dl className="course-section-info">
         <div><dt>대상 학생</dt><dd>{run.participants.length}명</dd></div>

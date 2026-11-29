@@ -48,31 +48,22 @@ async function getData(path) {
   return response.success ? response.data : [];
 }
 
-// shortcut: 분반·팀플마다 요청을 따로 보낸다(N+1). 한 학기 수업 몇 개 규모에서는 충분하고, 느려지면 한 번에 주는 API로 묶는다.
+// 팀플·수강생·매칭 기록·내 팀을 한 번의 요청으로 받는다 (분반·팀플마다 따로 부르지 않음)
 async function loadAll(sections) {
-  const projects = [];
-  const rosters = new Map();
-  await Promise.all(sections.map(async (section) => {
-    const [list, students] = await Promise.all([
-      getData('/sections/' + section.id + '/projects'),
-      section.is_owner ? getData('/sections/' + section.id + '/students') : [],
-    ]);
-    projects.push(...list.map((p) => ({ ...p, section_id: String(p.section_id) })));
-    if (section.is_owner) rosters.set(section.id, students.map(toStudent));
-  }));
-  projects.sort((a, b) => a.id - b.id);
-
-  const [runs, teams] = await Promise.all([
-    Promise.all(projects.filter(({ is_owner }) => is_owner).map(({ id }) => getData('/projects/' + id + '/matching-runs'))),
-    Promise.all(projects.filter(({ is_owner, status }) => !is_owner && status === 'confirmed').map(async (project) => (
-      (await getData('/projects/' + project.id + '/teams')).map((team) => ({
-        ...team, project_id: project.id, matching_run_id: project.confirmed_run_id,
-      }))
-    ))),
-  ]);
+  if (!sections.length) return { projects: [], rosters: new Map(), applications: [], runs: [], teams: [] };
+  const response = await api('GET', '/sections/overview');
+  if (!response.success) return null;
+  const { projects, students, runs, teams } = response.data;
+  const rosters = new Map(Object.entries(students).map(([id, list]) => [id, list.map(toStudent)]));
   const applications = [...rosters.values()].flat()
     .flatMap(({ id, appliedProjectIds }) => appliedProjectIds.map((project_id) => ({ project_id, user_id: id })));
-  return { projects, rosters, applications, runs: runs.flat(), teams: teams.flat() };
+  return {
+    projects: projects.map((p) => ({ ...p, section_id: String(p.section_id) })),
+    rosters,
+    applications,
+    runs,
+    teams,
+  };
 }
 
 export default function MockProjectParticipationProvider({ children }) {
@@ -85,6 +76,7 @@ export default function MockProjectParticipationProvider({ children }) {
   const reload = useCallback(async () => {
     const request = ++latest.current;
     const next = await loadAll(sections);
+    if (!next) return; // 잠깐 실패하면 지금 화면(캐시)을 그대로 둔다
     if (request === latest.current) {
       setData(next);
       setLoaded(true);
@@ -152,7 +144,10 @@ export default function MockProjectParticipationProvider({ children }) {
     },
     deleteProject: (projectId) => mutate('DELETE', '/projects/' + projectId),
     reopenProject: (projectId) => mutate('POST', '/projects/' + projectId + '/reopen'),
-    startMatching: (sectionId, projectId) => mutate('POST', '/projects/' + projectId + '/matching-runs'),
+    startMatching: (sectionId, projectId, preview = false) => mutate('POST', '/projects/' + projectId + '/matching-runs' + (preview ? '?preview=true' : '')),
+    setRecruitment: (projectId, open) => mutate('PUT', '/projects/' + projectId + '/recruitment', { open }),
+    voteMeeting: (teamId, slots) => mutate('PUT', '/teams/' + teamId + '/votes', { slots }),
+    chooseMeeting: (teamId, meeting) => mutate('PUT', '/teams/' + teamId + '/meeting', meeting),
     confirmMatching: (sectionId, projectId, runId) => mutate('POST', '/matching-runs/' + runId + '/confirm'),
   };
 

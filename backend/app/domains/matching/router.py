@@ -21,10 +21,11 @@ router = APIRouter(tags=["matching"])
 def start_matching(
     project_id: int,
     background: BackgroundTasks,
+    preview: bool = False,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    run, participant_ids = service.start_run(db, user, project_id)
+    run, participant_ids = service.start_run(db, user, project_id, preview)
     background.add_task(service.execute_run, run.id, participant_ids)
     return ok(run)
 

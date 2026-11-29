@@ -1,4 +1,7 @@
 import secrets
+from datetime import datetime, timezone
+
+from sqlalchemy import select
 
 from sqlalchemy.orm import Session
 
@@ -7,8 +10,8 @@ from app.core.errors import bad_request
 
 from app.domains.timetables import repository as timetable_repo
 from app.domains.users import repository
-from app.domains.users.schemas import BusyIntervalOut, BusyIntervalsIn, UserOut
-from app.models import BusyInterval, User
+from app.domains.users.schemas import BusyIntervalOut, BusyIntervalsIn, NotificationOut, UserOut
+from app.models import BusyInterval, MatchingRun, Project, SectionMember, Team, TeamMember, User
 
 
 def get_me(db: Session, user: User) -> UserOut:
@@ -47,3 +50,36 @@ def replace_busy_intervals(db: Session, user: User, body: BusyIntervalsIn) -> li
     repository.replace_busy_intervals(db, user.id, rows)
     db.commit()
     return get_busy_intervals(db, user)
+
+
+_LONG_AGO = datetime(2000, 1, 1, tzinfo=timezone.utc)
+
+
+def _utc(value: datetime | None) -> datetime | None:
+    return value.replace(tzinfo=value.tzinfo or timezone.utc) if value else None
+
+
+def list_notifications(db: Session, user: User, limit: int = 20) -> list[NotificationOut]:
+    """따로 알림 표를 두지 않고 지금 상태에서 만든다: 내 팀 배정, 내 수업의 새 팀플, (교수) 확정을 기다리는 매칭 결과."""
+    items: list[tuple[str, str, str, datetime | None]] = []
+    mine = select(Team, Project).join(Project, Project.id == Team.project_id).join(TeamMember, TeamMember.team_id == Team.id)
+    for team, project in db.execute(mine.where(TeamMember.user_id == user.id)):
+        items.append(("team", f"{project.title}: {team.number}팀이 배정되었어요. 팀원과 회의 시간을 정해 보세요.", f"/teams/{team.id}", team.created_at))
+    joined = select(SectionMember.section_id).where(SectionMember.user_id == user.id)
+    for project in db.scalars(select(Project).where(Project.section_id.in_(joined), Project.owner_id != user.id)):
+        items.append(("project", f"새 팀플이 열렸어요: {project.title}", f"/projects/{project.id}", project.created_at))
+    done = select(MatchingRun, Project).join(Project, Project.id == MatchingRun.project_id)
+    for run, project in db.execute(done.where(Project.owner_id == user.id, MatchingRun.status == "done")):
+        items.append(("matching", f"{project.title} 매칭 결과가 나왔어요. 검토 후 확정해 주세요.", f"/matching-runs/{run.id}", run.created_at))
+
+    seen = _utc(user.notifications_seen_at)
+    items.sort(key=lambda i: _utc(i[3]) or _LONG_AGO, reverse=True)
+    return [
+        NotificationOut(kind=k, message=m, link=link, at=_utc(at), unread=seen is None or (_utc(at) or _LONG_AGO) > seen)
+        for k, m, link, at in items[:limit]
+    ]
+
+
+def mark_notifications_read(db: Session, user: User) -> None:
+    user.notifications_seen_at = datetime.now(timezone.utc)
+    db.commit()

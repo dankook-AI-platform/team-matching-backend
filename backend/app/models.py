@@ -20,6 +20,7 @@ class User(Base):
     display_name: Mapped[str] = mapped_column(String(100))
     email: Mapped[str | None] = mapped_column(String(255), nullable=True)  # 확정된 팀원끼리 연락용 (토큰에서 갱신)
     role: Mapped[str | None] = mapped_column(String(20), nullable=True)  # "professor": 교수자 인증 코드로 승격
+    notifications_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # 알림을 마지막으로 연 때
     timetable_semester: Mapped[str | None] = mapped_column(String(20), nullable=True)
     share_consent: Mapped[bool] = mapped_column(Boolean, default=False)  # 자동형 매칭 대상이 되는 데 동의
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
@@ -83,6 +84,7 @@ class Section(Base):
     room: Mapped[str | None] = mapped_column(String(100), nullable=True)
     description: Mapped[str | None] = mapped_column(String(500), nullable=True)
     invite_code: Mapped[str] = mapped_column(String(20), unique=True, index=True)
+    invite_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # 비면 만료 없음
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
@@ -154,6 +156,21 @@ class Team(Base):
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
     matching_run_id: Mapped[int] = mapped_column(ForeignKey("matching_runs.id"))
     number: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=_now)  # 확정 시각 (알림용)
+    # 팀원들이 정한 정기 회의 시간 (비면 아직 못 정함)
+    meeting_day: Mapped[str | None] = mapped_column(String(3), nullable=True)
+    meeting_start: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    meeting_end: Mapped[str | None] = mapped_column(String(5), nullable=True)
+
+
+class TeamMeetingVote(Base):
+    """팀원이 '이 시간 좋아요'로 고른 회의 후보. slot = 'MON-16:00-21:00'"""
+
+    __tablename__ = "team_meeting_votes"
+
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    slot: Mapped[str] = mapped_column(String(20), primary_key=True)
 
 
 class TeamMember(Base):

@@ -1,4 +1,6 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+from app.domains.common_schemas import TimeRange
 
 
 class TeamMemberOut(BaseModel):
@@ -24,3 +26,9 @@ class TeamOut(BaseModel):
     meeting_slots: list[MeetingSlot]
     common_windows: list[MeetingSlot] = []  # 회의 최소 시간 미만까지 포함한 전원 공통 시간 전부
     missing_roles: list[str] = []  # 팀플 역할 항목 중 이 팀에 없는 역할
+    votes: dict[str, list[str]] = {}  # 회의 후보('MON-16:00-21:00') → 고른 팀원 id
+    meeting: TimeRange | None = None  # 팀원들이 정한 정기 회의 시간
+
+
+class VotesIn(BaseModel):
+    slots: list[str] = Field(max_length=20)  # 'MON-16:00-21:00' 형식
