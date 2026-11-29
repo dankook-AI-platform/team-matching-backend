@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated
 
 from pydantic import BaseModel, Field
@@ -30,3 +31,11 @@ class BusyIntervalOut(BusyIntervalIn):
 
 class BusyIntervalsIn(BaseModel):
     intervals: list[BusyIntervalIn] = Field(max_length=50)
+
+
+class NotificationOut(BaseModel):
+    kind: str  # team | project | matching
+    message: str
+    link: str  # 눌렀을 때 갈 화면 주소
+    at: datetime | None
+    unread: bool

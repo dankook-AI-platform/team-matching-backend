@@ -123,6 +123,7 @@ function ResultContent({ section, project, run }) {
             setDialog('confirm');
           }}>매칭 결과 확정</button>
         )}
+        {run.preview && run.status === 'done' && <p className="review-notice">모집 중에 미리 본 편성입니다. 확정하면 모집이 마감됩니다.</p>}
         {run.status === 'confirmed' && <p className="registration-intro" role="status">확정이 완료되었습니다. 참여 학생은 본인의 팀과 추천 회의시간을 확인할 수 있습니다.</p>}
         {run.status === 'confirmed' && (
           <button className="button button--secondary" type="button" onClick={async () => {

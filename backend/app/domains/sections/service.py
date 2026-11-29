@@ -1,6 +1,7 @@
 """수업·분반: 관리자가 열고, 학생은 초대 코드로 참여한다. 팀플은 분반 안에서만 보인다."""
 
 import secrets
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
@@ -49,6 +50,7 @@ def to_out(db: Session, section: Section, user: User) -> SectionOut:
         id=section.id,
         is_owner=owner,
         invite_code=section.invite_code if owner else None,
+        invite_expires_at=_utc(section.invite_expires_at) if owner else None,
         member_count=count,
     )
 
@@ -82,6 +84,8 @@ def preview_invite(db: Session, user: User, code: str) -> SectionOut:
     section = db.scalars(select(Section).where(Section.invite_code == code.upper())).first()
     if section is None:
         raise AppError(404, "INVITE_NOT_FOUND", "올바르지 않은 초대 코드입니다. 전달받은 코드를 확인해 주세요.")
+    if section.invite_expires_at and _utc(section.invite_expires_at) < datetime.now(timezone.utc):
+        raise AppError(410, "INVITE_EXPIRED", "만료된 초대 코드입니다. 교수님께 새 코드를 받아 주세요.")
     if section.owner_id == user.id or is_member(db, section.id, user.id):
         raise AppError(409, "ALREADY_JOINED", "이미 참여한 수업·분반입니다. 내 수업에서 확인해 주세요.")
     return to_out(db, section, user)
@@ -156,6 +160,21 @@ def _remove_member(db: Session, section_id: int, user_id: str) -> None:
     db.execute(delete(ProjectMemberRole).where(ProjectMemberRole.user_id == user_id, ProjectMemberRole.project_id.in_(open_projects)))
     db.execute(delete(SectionMember).where(SectionMember.section_id == section_id, SectionMember.user_id == user_id))
     db.commit()
+
+
+def reissue_invite_code(db: Session, user: User, section_id: int, expires_in_days: int | None) -> SectionOut:
+    """새 코드를 만들면 예전 코드는 바로 못 쓴다 (코드가 밖으로 퍼졌을 때). 이미 참여한 학생은 그대로."""
+    section = get_section_or_404(db, section_id)
+    require_section_owner(section, user)
+    section.invite_code = _new_code(db)
+    section.invite_expires_at = datetime.now(timezone.utc) + timedelta(days=expires_in_days) if expires_in_days else None
+    db.commit()
+    return to_out(db, section, user)
+
+
+def _utc(value: datetime | None) -> datetime | None:
+    # SQLite는 시간대 정보를 버리므로 저장값이 naive면 UTC로 본다
+    return value.replace(tzinfo=value.tzinfo or timezone.utc) if value else None
 
 
 def _new_code(db: Session) -> str:

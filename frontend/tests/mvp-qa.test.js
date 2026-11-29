@@ -7,6 +7,8 @@ import { getMockReturnPath } from '../src/mocks/auth.js';
 import { getJoinedProject, toStudentProject } from '../src/mocks/courseProjectService.js';
 import { getMyTeamSelection, getRecommendedSlots } from '../src/mocks/teamService.js';
 import { getImageDimensionError, inspectImageFile } from '../src/timetable/imageUpload.js';
+import { buildMeetingIcs } from '../src/timetable/meetingCalendar.js';
+import { currentSemester } from '../src/mocks/studentDashboard.js';
 
 const student = { id: 'u-student', email: 'student@example.com', is_admin: false };
 const owner = { id: 'u-prof', email: 'prof@example.com', is_admin: true };
@@ -73,4 +75,19 @@ test('relative source imports resolve with filesystem casing', () => {
       assert([target, target + '.js', target + '.jsx'].some((path) => sourceFiles.has(path)), file + ' → ' + specifier);
     }
   }
+});
+
+test('semester follows the Korean academic calendar', () => {
+  assert.equal(currentSemester(new Date(2026, 2, 2)).id, '2026-1');
+  assert.equal(currentSemester(new Date(2026, 7, 31)).id, '2026-1');
+  assert.equal(currentSemester(new Date(2026, 10, 30)).label, '2026학년도 2학기');
+  assert.equal(currentSemester(new Date(2027, 0, 15)).id, '2026-2'); // 겨울방학은 전년도 2학기
+});
+
+test('meeting calendar file repeats weekly on the chosen day in Korean time', () => {
+  const ics = buildMeetingIcs({ title: '1차, 1팀 회의', day: 'MON', start: '16:00', end: '17:00' }, new Date(2026, 10, 30)); // 월요일
+  assert.match(ics, /DTSTART;TZID=Asia\/Seoul:20261130T160000/);
+  assert.match(ics, /DTEND;TZID=Asia\/Seoul:20261130T170000/);
+  assert.match(ics, /RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=15/);
+  assert.ok(ics.includes('SUMMARY:1차\\, 1팀 회의')); // 쉼표는 \, 로 이스케이프
 });

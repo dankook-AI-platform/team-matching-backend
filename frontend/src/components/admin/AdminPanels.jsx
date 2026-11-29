@@ -69,7 +69,32 @@ export function AdminCourseCards({ courses, nextPath = '', button = '수업 관�
   );
 }
 
-export function InviteCodePanel({ code }) {
+// 코드가 밖으로 퍼졌을 때: 새 코드를 만들면 예전 코드는 바로 못 쓴다 (이미 참여한 학생은 그대로)
+function ReissueInvite({ onReissue, onDone }) {
+  const [days, setDays] = useState('');
+
+  async function reissue() {
+    if (!window.confirm('새 초대 코드를 발급할까요? 지금 코드는 더 이상 쓸 수 없습니다.')) return;
+    const response = await onReissue(days ? Number(days) : null);
+    onDone(response.success ? { label: '새 초대 코드를 발급했습니다.' } : { label: response.error.message, error: true });
+  }
+
+  return (
+    <div className="course-page__heading admin-controls">
+      <label>코드 유효 기간
+        <select value={days} onChange={(event) => setDays(event.target.value)}>
+          <option value="">만료 없음</option>
+          <option value="1">1일</option>
+          <option value="7">7일</option>
+          <option value="30">30일</option>
+        </select>
+      </label>
+      <button className="button button--secondary" type="button" onClick={reissue}>새 코드 발급</button>
+    </div>
+  );
+}
+
+export function InviteCodePanel({ code, expiresAt, onReissue }) {
   const [feedback, setFeedback] = useState(null);
 
   async function copyCode() {
@@ -91,7 +116,11 @@ export function InviteCodePanel({ code }) {
             <span className="course-status-badge">사용 가능</span>
             <button className="button button--secondary" type="button" onClick={copyCode}>코드 복사</button>
           </div>
-          <p className="registration-intro">학생에게 이 초대 코드를 전달하면 로그인 후 수업에 참여할 수 있습니다.</p>
+          <p className="registration-intro">
+            학생에게 이 초대 코드를 전달하면 로그인 후 수업에 참여할 수 있습니다.
+            {' '}{expiresAt ? '만료: ' + new Date(expiresAt).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' }) : '만료 없음'}
+          </p>
+          {onReissue && <ReissueInvite onReissue={onReissue} onDone={setFeedback} />}
           {feedback && <p className={feedback.error ? 'registration-error' : 'registration-intro'} role={feedback.error ? 'alert' : 'status'}>{feedback.label}</p>}
         </>
       ) : <EmptyState message="등록된 초대 코드가 없습니다." />}

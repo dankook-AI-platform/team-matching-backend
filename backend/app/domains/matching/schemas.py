@@ -39,3 +39,4 @@ class MatchingRunOut(BaseModel):
     excluded: list[ExcludedStudent] = []  # 분반 참여자 중 대상에서 빠진 학생과 이유
     conditions: RunConditions | None = None  # 실행 당시 조건
     started_at: datetime | None = None
+    preview: bool = False  # 모집을 닫지 않고 돌린 미리 보기 매칭

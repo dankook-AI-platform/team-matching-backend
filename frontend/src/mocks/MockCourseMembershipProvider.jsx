@@ -105,6 +105,11 @@ export default function MockCourseMembershipProvider({ children }) {
     createCourse,
     leaveCourse: (sectionId) => sectionChange('DELETE', '/sections/' + sectionId + '/membership'),
     deleteCourse: (sectionId) => sectionChange('DELETE', '/sections/' + sectionId),
+    async reissueInvite(sectionId, expiresInDays) {
+      const response = await api('POST', '/sections/' + sectionId + '/invite-code', { expires_in_days: expiresInDays || null });
+      if (response.success) await reload();
+      return response;
+    },
     removeStudent: (sectionId, userId) => sectionChange('DELETE', '/sections/' + sectionId + '/students/' + encodeURIComponent(userId)),
   };
 

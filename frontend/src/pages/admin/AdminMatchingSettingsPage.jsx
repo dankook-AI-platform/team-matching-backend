@@ -32,10 +32,10 @@ export default function AdminMatchingSettingsPage() {
     ['매칭 대상', included.length, '명'], ['매칭 제외', excludedCount, '명'],
   ];
 
-  async function begin() {
+  async function begin(preview = false) {
     if (submitted.current) return;
     submitted.current = true;
-    const result = await startMatching(section.id, project.id);
+    const result = await startMatching(section.id, project.id, preview);
     setError(result.error?.message ?? null);
     setDialog(null);
   }
@@ -77,6 +77,14 @@ export default function AdminMatchingSettingsPage() {
               setError(null);
               setDialog('run');
             }}>{run ? '새 매칭 작업 실행' : '팀 매칭 실행'}</button>
+            {project.status === 'open' && (
+              <button className="button button--secondary" type="button" disabled={included.length < 2} onClick={() => {
+                if (!window.confirm('모집을 닫지 않고 지금 신청한 학생으로 편성을 미리 볼까요? 결과를 확정하면 그때 모집이 마감됩니다.')) return;
+                submitted.current = false;
+                setError(null);
+                begin(true);
+              }}>미리 매칭 (모집 유지)</button>
+            )}
           </div>
         )}
         {!project.isConfirmed && included.length < 2 && <p className="registration-error">매칭 대상 학생이 2명 이상이어야 합니다.</p>}

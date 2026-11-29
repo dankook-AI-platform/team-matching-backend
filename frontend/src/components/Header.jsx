@@ -2,12 +2,13 @@ import { Bell, ChevronDown, CircleUserRound, LogOut } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useMockAuth, useMockLogout } from '../app/MockAuthProvider';
-import { getStudentDashboard, mockSemester } from '../mocks/studentDashboard';
+import useNotifications from '../app/useNotifications';
+import { mockSemester } from '../mocks/studentDashboard';
 import ServiceBrand from './ServiceBrand';
 
 export default function Header({ homePath = '/dashboard', profilePath = '/mypage', roleLabel }) {
   const { user } = useMockAuth();
-  const { notifications } = getStudentDashboard(user);
+  const { items: notifications, unreadCount, markRead } = useNotifications();
   const handleLogout = useMockLogout();
   const [openPanel, setOpenPanel] = useState(null);
   const actionsRef = useRef(null);
@@ -46,12 +47,16 @@ export default function Header({ homePath = '/dashboard', profilePath = '/mypage
           <button
             className="button button--secondary app-header__notifications-button"
             type="button"
-            aria-label="알림"
+            aria-label={unreadCount ? '알림, 읽지 않은 알림 ' + unreadCount + '개' : '알림'}
             aria-controls={notificationsId}
             aria-expanded={openPanel === 'notifications'}
-            onClick={() => togglePanel('notifications')}
+            onClick={() => {
+              togglePanel('notifications');
+              if (openPanel !== 'notifications') markRead();
+            }}
           >
             <Bell size={18} aria-hidden="true" />
+            {unreadCount > 0 && <span className="app-header__badge" aria-hidden="true">{unreadCount}</span>}
           </button>
           <div
             className="app-header__popover app-header__notifications"
@@ -61,7 +66,11 @@ export default function Header({ homePath = '/dashboard', profilePath = '/mypage
             <strong>알림</strong>
             {notifications.length ? (
               <ul>
-                {notifications.map(({ id, message }) => <li key={id}>{message}</li>)}
+                {notifications.map(({ link, message, unread }) => (
+                  <li key={link + message} data-unread={unread ? '' : undefined}>
+                    <Link to={link} onClick={() => setOpenPanel(null)}>{message}</Link>
+                  </li>
+                ))}
               </ul>
             ) : (
               <p>새 알림이 없습니다.</p>

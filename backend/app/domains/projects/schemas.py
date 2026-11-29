@@ -36,6 +36,10 @@ class ProjectUpdate(BaseModel):
     deadline: datetime | None = None
 
 
+class RecruitmentIn(BaseModel):
+    open: bool
+
+
 class RoleIn(BaseModel):
     role: RoleName
 

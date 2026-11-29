@@ -4,7 +4,7 @@ import { getProjectOperations, getSectionProjects } from './courseProjectService
 
 /** 관리자 화면: 내가 연 분반마다 수강생·팀플·매칭 실행을 묶는다. */
 export function useManagedMockCourses() {
-  const { sections, createCourse, deleteCourse, removeStudent } = useMockCourseRecords();
+  const { sections, createCourse, deleteCourse, removeStudent, reissueInvite } = useMockCourseRecords();
   const { projects, applications, createProject, runs, rosters } = useMockProjectData();
 
   const courses = sections.filter(({ is_owner }) => is_owner).map((section) => {
@@ -29,5 +29,5 @@ export function useManagedMockCourses() {
     };
   });
 
-  return { courses, createCourse, createProject, deleteCourse, removeStudent };
+  return { courses, createCourse, createProject, deleteCourse, removeStudent, reissueInvite };
 }

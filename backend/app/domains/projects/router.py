@@ -5,7 +5,7 @@ from app.core.auth import get_current_user
 from app.core.database import get_db
 from app.core.response import ApiResponse, ok
 from app.domains.projects import service
-from app.domains.projects.schemas import JoinIn, ProjectIn, ProjectOut, ProjectUpdate, RoleIn
+from app.domains.projects.schemas import JoinIn, ProjectIn, ProjectOut, ProjectUpdate, RecruitmentIn, RoleIn
 from app.models import User
 
 router = APIRouter(prefix="/projects", tags=["projects"])
@@ -47,3 +47,8 @@ def update_project(project_id: int, body: ProjectUpdate, user: User = Depends(ge
 def delete_project(project_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     service.delete_project(db, user, project_id)
     return ok(True)
+
+
+@router.put("/{project_id}/recruitment", response_model=ApiResponse[ProjectOut], summary="모집 마감·다시 열기 (관리자)")
+def set_recruitment(project_id: int, body: RecruitmentIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return ok(service.set_recruitment(db, user, project_id, body.open))

@@ -8,14 +8,14 @@ import { describeSection } from '../../timetable/timetableManagement';
 
 export function AdminSectionGuard() {
   const { sectionId } = useParams();
-  const { courses, createProject, deleteCourse, removeStudent } = useManagedMockCourses();
+  const { courses, createProject, deleteCourse, removeStudent, reissueInvite } = useManagedMockCourses();
   const course = courses.find(({ section }) => section.id === sectionId);
   if (!course) return <AdminAccessMessage />;
-  return <Outlet key={sectionId} context={{ course, createProject, deleteCourse, removeStudent }} />;
+  return <Outlet key={sectionId} context={{ course, createProject, deleteCourse, removeStudent, reissueInvite }} />;
 }
 
 export function AdminCourseDetailPage() {
-  const { course, deleteCourse } = useOutletContext();
+  const { course, deleteCourse, reissueInvite } = useOutletContext();
   const navigate = useNavigate();
 
   async function remove() {
@@ -42,7 +42,12 @@ export function AdminCourseDetailPage() {
         ['시간표 공유 동의 학생', consentCount, '명'],
         ['등록 팀플', projects.length, '개'],
       ]} />
-      <InviteCodePanel key={section.id} code={inviteCode} />
+      <InviteCodePanel
+        key={section.id}
+        code={inviteCode}
+        expiresAt={section.invite_expires_at}
+        onReissue={(days) => reissueInvite(section.id, days)}
+      />
       <div className="course-page__heading">
         <Link className="button button--secondary" to={path + '/students'}>수강생 관리</Link>
         <Link className="button button--secondary" to={path + '/projects'}>팀플 관리</Link>

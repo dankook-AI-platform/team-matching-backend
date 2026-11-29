@@ -80,7 +80,7 @@ export function AdminProjectDetailPage() {
 const toKstInput = (iso) => (iso ? new Date(Date.parse(iso) + 9 * 60 * 60 * 1000).toISOString().slice(0, 16) : '');
 
 function ProjectManagePanel({ section, project }) {
-  const { updateProject, deleteProject } = useMockProjectData();
+  const { updateProject, deleteProject, setRecruitment } = useMockProjectData();
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState('');
@@ -91,6 +91,13 @@ function ProjectManagePanel({ section, project }) {
     const result = await updateProject(project.id, Object.fromEntries(new FormData(event.currentTarget)));
     if (result.error) setError(result.error);
     else setEditing(false);
+  }
+
+  async function toggleRecruitment(open) {
+    const message = open ? '모집을 다시 열까요? 학생들이 다시 신청할 수 있습니다.' : '모집을 마감할까요? 더 이상 신청을 받지 않습니다.';
+    if (!window.confirm(message)) return;
+    const response = await setRecruitment(project.id, open);
+    if (!response.success) window.alert(response.error.message);
   }
 
   async function remove() {
@@ -108,6 +115,12 @@ function ProjectManagePanel({ section, project }) {
       </p>
       <div className="course-page__heading">
         {editable && <button className="button button--secondary" type="button" onClick={() => { setError(''); setEditing(true); }}>팀플 수정</button>}
+        {project.matching_type === 'recruit' && project.status === 'open' && (
+          <button className="button button--secondary" type="button" onClick={() => toggleRecruitment(false)}>모집 마감</button>
+        )}
+        {project.matching_type === 'recruit' && project.status === 'closed' && !project.isConfirmed && (
+          <button className="button button--secondary" type="button" onClick={() => toggleRecruitment(true)}>모집 다시 열기</button>
+        )}
         <button className="button button--secondary admin-danger" type="button" onClick={remove}>팀플 삭제</button>
       </div>
       {editing && (

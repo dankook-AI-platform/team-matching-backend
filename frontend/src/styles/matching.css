@@ -99,3 +99,17 @@
 .weekly-timetable[data-availability] .weekly-timetable__event strong {
   color: inherit;
 }
+
+.matching-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.matching-progress progress {
+  flex: 1;
+  height: 0.625rem;
+  accent-color: var(--color-accent);
+}

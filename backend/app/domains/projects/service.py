@@ -127,6 +127,19 @@ def update_project(db: Session, user: User, project_id: int, body: ProjectUpdate
     return to_out(db, project, user)
 
 
+def set_recruitment(db: Session, user: User, project_id: int, open_: bool) -> ProjectOut:
+    """교수가 직접 모집을 마감하거나 다시 연다. 확정됐거나 매칭이 도는 중이면 다시 열 수 없다."""
+    project = get_project_or_404(db, project_id)
+    require_owner(project, user)
+    if project.status == "confirmed":
+        raise bad_request("ALREADY_CONFIRMED", "이미 팀이 확정된 팀플입니다.")
+    if open_ and any(r.status in ("queued", "running") for r in repository.list_runs(db, project.id)):
+        raise bad_request("RUN_ACTIVE", "진행 중인 매칭이 끝난 뒤 다시 열 수 있습니다.")
+    project.status = "open" if open_ else "closed"
+    db.commit()
+    return to_out(db, project, user)
+
+
 def delete_project(db: Session, user: User, project_id: int) -> None:
     project = get_project_or_404(db, project_id)
     require_owner(project, user)

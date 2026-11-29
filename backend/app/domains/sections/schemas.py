@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated
 
 from pydantic import BaseModel, Field, StringConstraints
@@ -25,6 +26,7 @@ class SectionOut(SectionIn):
     id: int
     is_owner: bool
     invite_code: str | None  # 개설한 관리자에게만
+    invite_expires_at: datetime | None = None  # 개설한 관리자에게만, 비면 만료 없음
     member_count: int
 
 
@@ -41,3 +43,7 @@ class StudentOut(BaseModel):
     share_consent: bool
     has_course: bool  # 이 과목을 시간표에 저장했는지
     applied_project_ids: list[int]  # 이 분반 모집형 팀플 중 신청한 것
+
+
+class InviteCodeIn(BaseModel):
+    expires_in_days: Annotated[int | None, Field(ge=1, le=365)] = None  # 비우면 만료 없음

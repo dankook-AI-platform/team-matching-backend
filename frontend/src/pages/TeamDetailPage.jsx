@@ -7,7 +7,9 @@ import PageFrame from '../components/PageFrame';
 import { ProjectTypeBadge } from '../components/ProjectBadges';
 import { CommonAvailabilityTimetable, RecommendedMeetingList } from '../components/TeamAvailability';
 import { formatDuration } from '../components/timetableLayout';
-import { useMockCourseProjects } from '../mocks/MockProjectParticipationProvider';
+import { useMockCourseProjects, useMockProjectData } from '../mocks/MockProjectParticipationProvider';
+import { downloadMeetingIcs } from '../timetable/meetingCalendar';
+import { dayLabels, toMinutes } from '../components/timetableLayout';
 import { getMyTeamSelection, getMyTeamStatus, getRecommendedSlots } from '../mocks/teamService';
 import { describeSection } from '../timetable/timetableManagement';
 
@@ -116,10 +118,73 @@ function AssignedTeam({ team, project, userId }) {
         <section className="card course-page__panel admin-stack" aria-labelledby="team-meeting-slots">
           <h2 id="team-meeting-slots">추천 회의시간</h2>
           <p className="registration-intro">팀원 모두가 가능한 후보 시간입니다. 회의 일정은 팀원들과 정해 주세요.</p>
-          <RecommendedMeetingList team={team} slots={slots} projectTitle={project.title} />
+          <MeetingPlanner team={team} slots={slots} project={project} userId={userId} />
+          {/* 후보가 있으면 위 투표 목록이 같은 시간을 보여 주므로, 후보가 없을 때의 안내만 남긴다 */}
+          {!slots?.length && <RecommendedMeetingList team={team} slots={slots} projectTitle={project.title} />}
         </section>
       </div>
     </>
+  );
+}
+
+const slotKey = ({ day, start, end }) => day + '-' + start + '-' + end;
+const toClock = (minutes) => String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0');
+
+// 추천 후보마다 '좋아요' 투표, 팀원 누구나 정기 회의 시간을 확정, 확정되면 캘린더 파일(.ics)로 내려받기
+function MeetingPlanner({ team, slots, project, userId }) {
+  const { voteMeeting, chooseMeeting } = useMockProjectData();
+  const [busy, setBusy] = useState(false);
+  if (!slots?.length) return null;
+  const myVotes = Object.entries(team.votes ?? {}).filter(([, users]) => users.includes(userId)).map(([key]) => key);
+
+  async function run(action) {
+    if (busy) return;
+    setBusy(true);
+    const response = await action();
+    setBusy(false);
+    if (!response.success) window.alert(response.error.message);
+  }
+
+  const toggle = (key) => run(() => voteMeeting(team.id, myVotes.includes(key) ? myVotes.filter((k) => k !== key) : [...myVotes, key]));
+  // 후보 구간 앞에서부터 최소 회의시간만큼을 정기 회의로 정한다
+  const choose = (slot) => run(() => chooseMeeting(team.id, {
+    day: slot.day,
+    start: slot.start,
+    end: toClock(Math.min(toMinutes(slot.start) + project.min_meeting_minutes, toMinutes(slot.end))),
+  }));
+
+  return (
+    <section className="meeting-planner" aria-labelledby="meeting-planner-title">
+      <h3 id="meeting-planner-title">회의 시간 정하기</h3>
+      {team.meeting ? (
+        <div className="meeting-planner__chosen" role="status">
+          <strong>정기 회의 · 매주 {dayLabels[team.meeting.day]} {team.meeting.start}–{team.meeting.end}</strong>
+          <div className="course-page__heading">
+            <button className="button" type="button" onClick={() => downloadMeetingIcs({ title: project.title + ' ' + team.number + '팀 회의', ...team.meeting })}>
+              캘린더에 추가 (.ics)
+            </button>
+            <button className="button button--secondary" type="button" disabled={busy} onClick={() => run(() => chooseMeeting(team.id, null))}>다시 정하기</button>
+          </div>
+        </div>
+      ) : <p className="registration-intro">마음에 드는 후보에 투표하고, 정해지면 '이 시간으로 확정'을 눌러 주세요.</p>}
+      <ul className="meeting-planner__votes" role="list">
+        {slots.map((slot) => {
+          const key = slotKey(slot);
+          const voters = team.votes?.[key] ?? [];
+          const mine = voters.includes(userId);
+          return (
+            <li key={key}>
+              <span>{dayLabels[slot.day]} {slot.start}–{slot.end}</span>
+              <span className="meeting-planner__count">{voters.length}/{team.members.length}명</span>
+              <button className={'button ' + (mine ? '' : 'button--secondary')} type="button" aria-pressed={mine} disabled={busy} onClick={() => toggle(key)}>
+                {mine ? '좋아요 취소' : '좋아요'}
+              </button>
+              {!team.meeting && <button className="button button--secondary" type="button" disabled={busy} onClick={() => choose(slot)}>이 시간으로 확정</button>}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

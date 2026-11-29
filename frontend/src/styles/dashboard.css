@@ -141,3 +141,12 @@
   background: var(--color-accent-surface);
   font-size: 0.875rem;
 }
+
+.dashboard-banner {
+  display: grid;
+  gap: 0.375rem;
+  margin-bottom: 1rem;
+  padding: 1rem 1.25rem;
+  border-inline-start: 4px solid hsl(150 60% 40%);
+  background: hsl(150 60% 95%);
+}

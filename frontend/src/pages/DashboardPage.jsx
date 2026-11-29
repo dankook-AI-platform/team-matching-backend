@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { useMockAuth } from '../app/MockAuthProvider';
+import useNotifications from '../app/useNotifications';
 import DashboardSummary from '../components/DashboardSummary';
 import EmptyState from '../components/EmptyState';
 import PageFrame from '../components/PageFrame';
@@ -11,6 +12,19 @@ import { useMockCourseMembership } from '../mocks/MockCourseMembershipProvider';
 import { useMockCourseProjects } from '../mocks/MockProjectParticipationProvider';
 import { getStudentDashboard } from '../mocks/studentDashboard';
 import { createParticipationLookup, getCourseDestination } from '../timetable/timetableManagement';
+
+// 읽지 않은 팀 배정 알림이 있으면 대시보드 맨 위에 크게 알린다
+function TeamAssignedBanner() {
+  const { items } = useNotifications();
+  const fresh = items.filter(({ kind, unread }) => kind === 'team' && unread);
+  if (!fresh.length) return null;
+  return (
+    <section className="card dashboard-banner" role="status">
+      <strong>새 팀이 배정되었어요 🎉</strong>
+      {fresh.map(({ link, message }) => <Link key={link} to={link}>{message}</Link>)}
+    </section>
+  );
+}
 
 export default function DashboardPage() {
   const { user } = useMockAuth();
@@ -35,6 +49,7 @@ export default function DashboardPage() {
           <Link className="button" to="/timetable/upload">시간표 등록</Link>
         </div>
       </PageFrame>
+      <TeamAssignedBanner />
       <div className="dashboard-columns">
         <section className="card dashboard-panel" aria-labelledby="dashboard-timetable">
           <div className="dashboard-panel__header">

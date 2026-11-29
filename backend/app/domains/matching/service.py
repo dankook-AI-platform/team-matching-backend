@@ -20,12 +20,13 @@ from app.domains.users import repository as user_repo
 from app.matching import PLANNERS
 from app.matching.common.meeting_slots import common_windows, recommend_meeting_slots
 from app.matching.common.timegrid import SLOT_MINUTES
-from app.models import MatchingRun, Project, Team, TeamMember, User
+from app.models import MatchingRun, Project, Team, TeamMeetingVote, TeamMember, User
 
 log = logging.getLogger(__name__)
 
 
-def start_run(db: Session, user: User, project_id: int) -> tuple[MatchingRunOut, list[str]]:
+def start_run(db: Session, user: User, project_id: int, preview: bool = False) -> tuple[MatchingRunOut, list[str]]:
+    """preview=True면 모집을 닫지 않고 지금 신청자로 편성을 미리 본다 (확정하면 그때 닫힌다)."""
     project = get_project_or_404(db, project_id)
     require_owner(project, user)
     if project.status == "confirmed":
@@ -35,8 +36,9 @@ def start_run(db: Session, user: User, project_id: int) -> tuple[MatchingRunOut,
     if len(participants) < 2:
         raise bad_request("NOT_ENOUGH_PARTICIPANTS", "매칭할 학생이 2명 이상이어야 합니다.")
 
-    project.status = "closed"  # 모집 마감
-    run = MatchingRun(project_id=project.id, result=_snapshot(db, project, participants))
+    if not preview:
+        project.status = "closed"  # 모집 마감
+    run = MatchingRun(project_id=project.id, result={**_snapshot(db, project, participants), "preview": preview})
     db.add(run)
     db.commit()
     return to_out(run, project), participants
@@ -168,6 +170,7 @@ def to_out(run: MatchingRun, project: Project) -> MatchingRunOut:
         participants=result.get("participants", []),
         excluded=result.get("excluded", []),
         conditions=result.get("conditions"),
+        preview=bool(result.get("preview")),
         started_at=run.created_at.replace(tzinfo=run.created_at.tzinfo or timezone.utc),  # SQLite는 시간대를 버린다
         id=run.id,
         project_id=project.id,
@@ -191,6 +194,7 @@ def reopen_project(db: Session, user: User, project_id: int) -> MatchingRunOut:
     if project.status != "confirmed":
         raise bad_request("NOT_CONFIRMED", "확정된 팀플만 재편성할 수 있습니다.")
     team_ids = [t.id for t in db.query(Team).filter(Team.project_id == project.id)]
+    db.query(TeamMeetingVote).filter(TeamMeetingVote.team_id.in_(team_ids)).delete(synchronize_session=False)
     db.query(TeamMember).filter(TeamMember.team_id.in_(team_ids)).delete(synchronize_session=False)
     db.query(Team).filter(Team.project_id == project.id).delete(synchronize_session=False)
     run = db.query(MatchingRun).filter(MatchingRun.project_id == project.id, MatchingRun.status == "confirmed").first()
