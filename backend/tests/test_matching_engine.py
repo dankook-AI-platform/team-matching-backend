@@ -61,3 +61,21 @@ def test_similarity_groups_put_similar_students_together():
 
 def test_student_without_timetable_is_free_everywhere():
     assert free_slots([]) == ALL_SLOTS
+
+
+def test_roles_are_spread_when_free_time_ties():
+    """공강이 모두 같으면 역할이 겹치지 않게 나눈다."""
+    same = free_slots([("MON", "09:00", "12:00")])
+    free = {u: same for u in ("a", "b", "c", "d")}
+    roles = {"a": "개발", "b": "개발", "c": "디자인", "d": "디자인"}
+    for kind, planner in PLANNERS.items():
+        plans = planner(free, 2, seed=42, time_limit_seconds=5, roles_by_user=roles)
+        assert all({roles[u] for u in p.member_ids} == {"개발", "디자인"} for p in plans), kind
+
+
+def test_free_time_beats_roles():
+    """역할보다 공강이 먼저: 오전반·오후반을 섞어 역할을 맞추지 않는다."""
+    free = _two_groups(4)  # s00·s02 오전 수업, s01·s03 오후 수업
+    roles = {"s00": "개발", "s02": "개발", "s01": "디자인", "s03": "디자인"}
+    plans = PLANNERS["recruit"](free, 2, seed=42, time_limit_seconds=5, roles_by_user=roles)
+    assert sorted(sorted(p.member_ids) for p in plans) == [["s00", "s02"], ["s01", "s03"]]

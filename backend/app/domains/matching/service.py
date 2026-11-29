@@ -1,6 +1,7 @@
 """매칭 실행 흐름: 요청 → (백그라운드) 계산 → 상태 조회 → 관리자 확정."""
 
 import logging
+from datetime import timezone
 
 from sqlalchemy.orm import Session
 
@@ -9,13 +10,15 @@ from app.core.database import SessionLocal
 from app.core.errors import bad_request, not_found
 from app.domains.matching.participants import PARTICIPANT_SELECTORS
 from app.domains.matching.schemas import MatchingRunOut, ProposedTeam
+from app.domains.projects import repository as project_repo
 from app.domains.projects.service import get_project_or_404, require_owner
+from app.domains.sections import service as section_service
 from app.domains.teams import service as team_service
 from app.domains.teams.schemas import TeamOut
 from app.domains.timetables.service import free_slots_by_user
 from app.domains.users import repository as user_repo
 from app.matching import PLANNERS
-from app.matching.common.meeting_slots import recommend_meeting_slots
+from app.matching.common.meeting_slots import common_windows, recommend_meeting_slots
 from app.matching.common.timegrid import SLOT_MINUTES
 from app.models import MatchingRun, Project, Team, TeamMember, User
 
@@ -33,10 +36,43 @@ def start_run(db: Session, user: User, project_id: int) -> tuple[MatchingRunOut,
         raise bad_request("NOT_ENOUGH_PARTICIPANTS", "매칭할 학생이 2명 이상이어야 합니다.")
 
     project.status = "closed"  # 모집 마감
-    run = MatchingRun(project_id=project.id)
+    run = MatchingRun(project_id=project.id, result=_snapshot(db, project, participants))
     db.add(run)
     db.commit()
     return to_out(run, project), participants
+
+
+def _snapshot(db: Session, project: Project, participant_ids: list[str]) -> dict:
+    """실행 시점의 대상·제외 학생과 조건. 결과(teams)는 계산이 끝나면 같은 곳에 붙인다."""
+    excluded = []
+    if project.section_id is not None:
+        chosen = set(participant_ids)
+        for student in section_service.list_students(db, db.get(User, project.owner_id), project.section_id):
+            if student.user_id in chosen:
+                continue
+            if project.matching_type == "recruit":
+                reasons = ["미신청"]
+            else:
+                reasons = [
+                    r
+                    for r, missing in (
+                        ("시간표 미등록", not student.has_timetable),
+                        ("해당 과목 미등록", student.has_timetable and not student.has_course),
+                        ("공유 미동의", not student.share_consent),
+                    )
+                    if missing
+                ]
+            excluded.append({"user_id": student.user_id, "display_name": student.display_name, "reasons": reasons})
+    _, missing = free_slots_by_user(db, participant_ids)
+    users = user_repo.get_users(db, participant_ids)
+    return {
+        "participant_ids": participant_ids,
+        "participants": [
+            {"user_id": u, "display_name": users[u].display_name, "has_timetable": u not in missing} for u in participant_ids
+        ],
+        "excluded": excluded,
+        "conditions": {"team_size": project.team_size, "min_meeting_minutes": project.min_meeting_minutes},
+    }
 
 
 def execute_run(run_id: int, participant_ids: list[str]) -> None:
@@ -52,20 +88,26 @@ def execute_run(run_id: int, participant_ids: list[str]) -> None:
         _set_progress(db, run, "running", 30)
 
         settings = get_settings()
-        plans = PLANNERS[project.matching_type](free, project.team_size, run.seed, settings.matching_time_limit_seconds)
+        roles = project_repo.roles_of(db, project.id, participant_ids) if project.roles else {}
+        plans = PLANNERS[project.matching_type](
+            free, project.team_size, run.seed, settings.matching_time_limit_seconds, roles_by_user=roles
+        )
         _set_progress(db, run, "running", 90)
 
         users = user_repo.get_users(db, participant_ids)
         run.result = {
+            **(run.result or {}),
             "teams": [
                 {
                     "number": i + 1,
                     "members": [
-                        {"user_id": u, "display_name": users[u].display_name, "has_timetable": u not in missing}
+                        {"user_id": u, "display_name": users[u].display_name, "has_timetable": u not in missing, "role": roles.get(u)}
                         for u in plan.member_ids
                     ],
+                    "missing_roles": missing_roles(project.roles, [roles.get(u) for u in plan.member_ids]),
                     "weekly_common_minutes": len(plan.common_slots) * SLOT_MINUTES,
                     "meeting_slots": recommend_meeting_slots(plan.common_slots, project.min_meeting_minutes),
+                    "common_windows": common_windows(plan.common_slots),
                 }
                 for i, plan in enumerate(plans)
             ]
@@ -80,6 +122,10 @@ def execute_run(run_id: int, participant_ids: list[str]) -> None:
         db.commit()
     finally:
         db.close()
+
+
+def missing_roles(project_roles: list[str] | None, member_roles: list[str | None]) -> list[str]:
+    return [r for r in project_roles or [] if r not in member_roles]
 
 
 def fail_interrupted_runs(db: Session) -> int:
@@ -108,8 +154,13 @@ def _get_run_for_owner(db: Session, user: User, run_id: int) -> tuple[MatchingRu
 
 
 def to_out(run: MatchingRun, project: Project) -> MatchingRunOut:
-    teams = [ProposedTeam(**t) for t in run.result["teams"]] if run.result else None
+    result = run.result or {}
+    teams = [ProposedTeam(**t) for t in result["teams"]] if "teams" in result else None
     return MatchingRunOut(
+        participants=result.get("participants", []),
+        excluded=result.get("excluded", []),
+        conditions=result.get("conditions"),
+        started_at=run.created_at.replace(tzinfo=run.created_at.tzinfo or timezone.utc),  # SQLite는 시간대를 버린다
         id=run.id,
         project_id=project.id,
         matching_type=project.matching_type,
@@ -123,6 +174,12 @@ def to_out(run: MatchingRun, project: Project) -> MatchingRunOut:
 def get_run(db: Session, user: User, run_id: int) -> MatchingRunOut:
     run, project = _get_run_for_owner(db, user, run_id)
     return to_out(run, project)
+
+
+def list_runs(db: Session, user: User, project_id: int) -> list[MatchingRunOut]:
+    project = get_project_or_404(db, project_id)
+    require_owner(project, user)
+    return [to_out(r, project) for r in project_repo.list_runs(db, project_id)]
 
 
 def confirm_run(db: Session, user: User, run_id: int) -> list[TeamOut]:

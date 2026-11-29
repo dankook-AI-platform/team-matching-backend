@@ -29,6 +29,11 @@ def start_matching(
     return ok(run)
 
 
+@router.get("/projects/{project_id}/matching-runs", response_model=ApiResponse[list[MatchingRunOut]], summary="팀플의 매칭 실행 기록 (관리자)")
+def list_matching_runs(project_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return ok(service.list_runs(db, user, project_id))
+
+
 @router.get("/matching-runs/{run_id}", response_model=ApiResponse[MatchingRunOut], summary="매칭 진행 상태와 결과 (로딩 화면에서 주기적으로 조회)")
 def get_matching_run(run_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     return ok(service.get_run(db, user, run_id))

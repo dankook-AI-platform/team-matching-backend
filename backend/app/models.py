@@ -46,6 +46,8 @@ class BusyInterval(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     label: Mapped[str] = mapped_column(String(50))
+    type: Mapped[str | None] = mapped_column(String(20), nullable=True, default="other")  # 화면 색 구분 (work, commute 등)
+    memo: Mapped[str | None] = mapped_column(String(200), nullable=True, default="")
     day: Mapped[str] = mapped_column(String(3))
     start: Mapped[str] = mapped_column(String(5))
     end: Mapped[str] = mapped_column(String(5))
@@ -61,12 +63,42 @@ class TimetableParseCache(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
+# ── 수업·분반 ───────────────────────────────────────────
+class Section(Base):
+    """관리자가 연 수업·분반. 학생은 초대 코드로 참여한다."""
+
+    __tablename__ = "sections"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    course_name: Mapped[str] = mapped_column(String(100))
+    section_number: Mapped[str] = mapped_column(String(20))
+    semester: Mapped[str] = mapped_column(String(20))  # 예: 2026-2
+    instructor: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    day: Mapped[str | None] = mapped_column(String(3), nullable=True)
+    start: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    end: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    room: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    description: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    invite_code: Mapped[str] = mapped_column(String(20), unique=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class SectionMember(Base):
+    __tablename__ = "section_members"
+
+    section_id: Mapped[int] = mapped_column(ForeignKey("sections.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
 # ── 팀플 ────────────────────────────────────────────────
 class Project(Base):
     __tablename__ = "projects"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)  # 관리자(개설자)
+    section_id: Mapped[int | None] = mapped_column(ForeignKey("sections.id", ondelete="CASCADE"), nullable=True, index=True)
     title: Mapped[str] = mapped_column(String(100))
     course_name: Mapped[str] = mapped_column(String(100))
     matching_type: Mapped[str] = mapped_column(String(10))  # recruit | auto
@@ -74,6 +106,7 @@ class Project(Base):
     min_meeting_minutes: Mapped[int] = mapped_column(Integer, default=60)
     deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     status: Mapped[str] = mapped_column(String(10), default="open")  # open | closed | confirmed
+    roles: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)  # 역할 항목 (예: 개발, 디자인). 비면 역할 균형 안 함
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
@@ -85,6 +118,16 @@ class ProjectApplicant(Base):
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class ProjectMemberRole(Base):
+    """팀플마다 학생이 고른 역할 (모집형·자동형 공통)."""
+
+    __tablename__ = "project_member_roles"
+
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    role: Mapped[str] = mapped_column(String(20))
 
 
 # ── 매칭 ────────────────────────────────────────────────

@@ -1,0 +1,16 @@
+:root {
+  --font-family: "Pretendard Variable", "Malgun Gothic", system-ui, sans-serif;
+  --color-background: #f5f7fc;
+  --color-surface: #ffffff;
+  --color-text: #172033;
+  --color-text-muted: #46546c;
+  --color-border: #dbe2ef;
+  --color-accent: #4338ca;
+  --color-accent-hover: #3730a3;
+  --color-accent-surface: #eef0ff;
+  --color-error: #b42318;
+  --radius-control: 0.625rem;
+  --radius-card: 1rem;
+  --shadow-card: 0 1px 3px rgb(23 32 51 / 6%);
+  --content-width: 72rem;
+}

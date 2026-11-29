@@ -4,12 +4,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import forbidden, not_found
+from app.domains.projects import repository as project_repo
 from app.domains.projects.service import get_project_or_404
 from app.domains.teams.schemas import MeetingSlot, TeamMemberOut, TeamOut
 from app.domains.timetables.service import free_slots_by_user
 from app.domains.users import repository as user_repo
 from app.matching.common.availability import common_free
-from app.matching.common.meeting_slots import recommend_meeting_slots
+from app.matching.common.meeting_slots import common_windows, recommend_meeting_slots
 from app.matching.common.timegrid import SLOT_MINUTES
 from app.models import Project, Team, TeamMember, User
 
@@ -23,12 +24,18 @@ def _build(db: Session, team: Team, project: Project) -> TeamOut:
     free, missing = free_slots_by_user(db, member_ids)
     users = user_repo.get_users(db, member_ids)
     common = common_free(free.values())
+    roles = project_repo.roles_of(db, project.id, member_ids)
     return TeamOut(
         id=team.id,
         number=team.number,
-        members=[TeamMemberOut(user_id=u, display_name=users[u].display_name, has_timetable=u not in missing) for u in member_ids],
+        members=[
+            TeamMemberOut(user_id=u, display_name=users[u].display_name, has_timetable=u not in missing, role=roles.get(u))
+            for u in member_ids
+        ],
         weekly_common_minutes=len(common) * SLOT_MINUTES,
         meeting_slots=[MeetingSlot(**s) for s in recommend_meeting_slots(common, project.min_meeting_minutes)],
+        common_windows=[MeetingSlot(**s) for s in common_windows(common)],
+        missing_roles=[r for r in project.roles or [] if r not in roles.values()],
     )
 
 

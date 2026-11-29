@@ -18,9 +18,9 @@ os.environ["SUPABASE_URL"] = "https://test.supabase.co"
 os.environ["GEMINI_API_KEY"] = ""
 
 
-def auth(user_id: str, name: str | None = None) -> dict:
+def auth(user_id: str, name: str | None = None, email: str | None = None) -> dict:
     token = jwt.encode(
-        {"sub": user_id, "aud": "authenticated", "user_metadata": {"name": name or user_id}},
+        {"sub": user_id, "aud": "authenticated", "email": email, "user_metadata": {"name": name or user_id}},
         "test-secret",
         algorithm="HS256",
     )

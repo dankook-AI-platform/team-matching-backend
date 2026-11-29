@@ -57,4 +57,7 @@ def get_current_user(
         user = User(id=claims["sub"], display_name=meta.get("name") or claims.get("email") or "사용자")
         db.add(user)
         db.commit()
+    # DB에 두지 않는 값: 토큰의 이메일로 관리자(교수자) 여부를 정한다
+    user.email = claims.get("email")
+    user.is_admin = (user.email or "").lower() in get_settings().admin_email_set
     return user
