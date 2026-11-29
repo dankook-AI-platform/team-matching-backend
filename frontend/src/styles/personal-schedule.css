@@ -11,10 +11,15 @@
   font-size: 0.8125rem;
 }
 
+/* 개인 일정 화면에서는 수업을 흐리게 */
 .weekly-timetable[data-personal-focus] .weekly-timetable__event--class {
-  border-color: var(--color-border);
-  background: var(--color-background);
+  border-inline-start-color: var(--color-border);
+  background: hsl(220 25% 95%);
   color: var(--color-text-muted);
+}
+
+.weekly-timetable[data-personal-focus] .weekly-timetable__event--class strong {
+  color: inherit;
 }
 
 .personal-schedule-card h3 {
