@@ -5,7 +5,7 @@ from app.core.auth import get_current_user
 from app.core.database import get_db
 from app.core.response import ApiResponse, ok
 from app.domains.projects import service
-from app.domains.projects.schemas import JoinIn, ProjectIn, ProjectOut, RoleIn
+from app.domains.projects.schemas import JoinIn, ProjectIn, ProjectOut, ProjectUpdate, RoleIn
 from app.models import User
 
 router = APIRouter(prefix="/projects", tags=["projects"])
@@ -31,3 +31,19 @@ def join_project(
 @router.put("/{project_id}/my-role", response_model=ApiResponse[ProjectOut], summary="이 팀플에서 내 역할 고르기·바꾸기")
 def set_my_role(project_id: int, body: RoleIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     return ok(service.set_my_role(db, user, project_id, body.role))
+
+
+@router.delete("/{project_id}/join", response_model=ApiResponse[ProjectOut], summary="팀플 참여 신청 취소 (모집 중에만)")
+def cancel_application(project_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return ok(service.cancel_application(db, user, project_id))
+
+
+@router.put("/{project_id}", response_model=ApiResponse[ProjectOut], summary="팀플 조건 수정 (관리자, 매칭 전)")
+def update_project(project_id: int, body: ProjectUpdate, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return ok(service.update_project(db, user, project_id, body))
+
+
+@router.delete("/{project_id}", response_model=ApiResponse[bool], summary="팀플 삭제 (관리자)")
+def delete_project(project_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    service.delete_project(db, user, project_id)
+    return ok(True)

@@ -124,3 +124,13 @@
   color: var(--color-text-muted);
   font-size: 0.875rem;
 }
+
+/* 지우기·내보내기처럼 되돌릴 수 없는 버튼 */
+.admin-danger {
+  border-color: hsl(0 70% 85%);
+  color: var(--color-error);
+}
+
+.admin-danger:hover {
+  background: hsl(0 85% 97%);
+}

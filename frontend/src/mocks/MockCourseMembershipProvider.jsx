@@ -24,7 +24,7 @@ function linkEntries(entries, joinedSections) {
 }
 
 export function useMockCourseMembership() {
-  const { sections, reload } = useMockCourseRecords();
+  const { sections, reload, leaveCourse } = useMockCourseRecords();
   const { timetable } = useMockTimetable();
   const joinedSections = sections.filter(({ is_owner }) => !is_owner);
 
@@ -41,6 +41,7 @@ export function useMockCourseMembership() {
     enrollments: joinedSections.map(({ id }) => ({ section_id: id })),
     sectionLinks: linkEntries(timetable.entries, joinedSections),
     verifyInvite,
+    leaveCourse,
     async joinCourse(code) {
       const response = await api('POST', '/sections/join', { code: code.trim() });
       if (!response.success) return response;
@@ -90,8 +91,25 @@ export default function MockCourseMembershipProvider({ children }) {
     return { section: toSection(response.data) };
   }
 
+  // 수업 나가기·삭제·수강생 내보내기: 성공하면 수업 목록을 다시 읽고, 팀플 목록은 그에 맞춰 따라 갱신된다
+  async function sectionChange(method, path) {
+    const response = await api(method, path);
+    if (response.success) await reload();
+    return response;
+  }
+
+  const value = {
+    sections: sections ?? [],
+    loaded: sections !== null,
+    reload,
+    createCourse,
+    leaveCourse: (sectionId) => sectionChange('DELETE', '/sections/' + sectionId + '/membership'),
+    deleteCourse: (sectionId) => sectionChange('DELETE', '/sections/' + sectionId),
+    removeStudent: (sectionId, userId) => sectionChange('DELETE', '/sections/' + sectionId + '/students/' + encodeURIComponent(userId)),
+  };
+
   return (
-    <CourseMembershipContext.Provider value={{ sections: sections ?? [], loaded: sections !== null, reload, createCourse }}>
+    <CourseMembershipContext.Provider value={value}>
       {children}
     </CourseMembershipContext.Provider>
   );

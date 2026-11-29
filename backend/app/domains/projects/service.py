@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import AppError, bad_request, forbidden, not_found
 from app.domains.projects import repository
 from app.domains.sections import service as section_service
-from app.domains.projects.schemas import JoinIn, ProjectIn, ProjectOut
+from app.domains.projects.schemas import JoinIn, ProjectIn, ProjectOut, ProjectUpdate
 from app.models import MatchingRun, Project, ProjectApplicant, User
 
 
@@ -100,6 +100,38 @@ def join_project(db: Session, user: User, project_id: int, body: JoinIn | None =
         repository.set_role(db, project.id, user.id, body.role)
     db.commit()
     return to_out(db, project, user)
+
+
+def cancel_application(db: Session, user: User, project_id: int) -> ProjectOut:
+    """모집형 신청 취소. 매칭이 시작되면(모집 마감) 취소할 수 없다."""
+    project = get_project_or_404(db, project_id)
+    require_project_access(db, project, user)
+    if project.status != "open":
+        raise bad_request("RECRUIT_CLOSED", "매칭이 시작되어 신청을 취소할 수 없습니다.")
+    applicant = db.get(ProjectApplicant, (project.id, user.id))
+    if applicant is None:
+        raise bad_request("NOT_JOINED", "신청하지 않은 팀플입니다.")
+    db.delete(applicant)
+    db.commit()
+    return to_out(db, project, user)
+
+
+def update_project(db: Session, user: User, project_id: int, body: ProjectUpdate) -> ProjectOut:
+    project = get_project_or_404(db, project_id)
+    require_owner(project, user)
+    if project.status != "open":
+        raise bad_request("PROJECT_LOCKED", "매칭을 시작한 팀플은 조건을 바꿀 수 없습니다.")
+    for field, value in body.model_dump().items():
+        setattr(project, field, value)
+    db.commit()
+    return to_out(db, project, user)
+
+
+def delete_project(db: Session, user: User, project_id: int) -> None:
+    project = get_project_or_404(db, project_id)
+    require_owner(project, user)
+    repository.delete_projects(db, [project.id])
+    db.commit()
 
 
 def set_my_role(db: Session, user: User, project_id: int, role: str) -> ProjectOut:

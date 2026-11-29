@@ -19,7 +19,7 @@ uvicorn app.main:app --reload
 - API 문서(자동 생성): http://localhost:8000/docs
 - 테스트: `pytest`
 - `.env`가 없으면 `local.db`(SQLite)로 동작한다. 실제 개발·배포는 `DATABASE_URL`에 PostgreSQL 주소를 넣는다.
-- `ADMIN_EMAILS`에 넣은 로그인 이메일만 수업·분반을 열 수 있다(관리자). 학생은 그 분반의 초대 코드로 참여하고, 분반에 속한 팀플은 분반 관리자와 참여 학생만 본다.
+- 수업·분반을 여는 관리자(교수자)는 `ADMIN_EMAILS`에 넣은 이메일, 또는 마이페이지에서 `PROFESSOR_CODE`를 입력해 인증한 계정이다(배포 설정 변경 없이 교수자를 늘릴 수 있다). 학생은 그 분반의 초대 코드로 참여하고, 분반에 속한 팀플은 분반 관리자와 참여 학생만 본다.
 - 서버가 켜질 때 모델에 새로 생긴 열을 기존 테이블에 nullable로 붙인다(`core/database.py`). 열 이름 변경·삭제는 하지 않으므로 그런 변경이 생기면 Alembic을 도입한다.
 
 ## 폴더 구조

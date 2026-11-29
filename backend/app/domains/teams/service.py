@@ -29,7 +29,9 @@ def _build(db: Session, team: Team, project: Project) -> TeamOut:
         id=team.id,
         number=team.number,
         members=[
-            TeamMemberOut(user_id=u, display_name=users[u].display_name, has_timetable=u not in missing, role=roles.get(u))
+            TeamMemberOut(
+                user_id=u, display_name=users[u].display_name, has_timetable=u not in missing, role=roles.get(u), email=users[u].email
+            )
             for u in member_ids
         ],
         weekly_common_minutes=len(common) * SLOT_MINUTES,

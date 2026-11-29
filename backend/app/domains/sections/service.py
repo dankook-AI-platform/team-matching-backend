@@ -2,13 +2,14 @@
 
 import secrets
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, bad_request, forbidden, not_found
+from app.domains.projects import repository as project_repo
 from app.domains.sections.schemas import SectionIn, SectionOut, StudentOut
 from app.domains.timetables import repository as timetable_repo
-from app.models import Project, ProjectApplicant, Section, SectionMember, TimetableEntry, User
+from app.models import Project, ProjectApplicant, ProjectMemberRole, Section, SectionMember, TimetableEntry, User
 
 _CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # 헷갈리는 0/O, 1/I 제외
 
@@ -121,6 +122,40 @@ def list_students(db: Session, user: User, section_id: int) -> list[StudentOut]:
         )
         for u in ids
     ]
+
+
+def delete_section(db: Session, user: User, section_id: int) -> None:
+    """수업 삭제: 그 분반의 팀플·매칭·팀과 참여 기록을 함께 지운다."""
+    section = get_section_or_404(db, section_id)
+    require_section_owner(section, user)
+    project_repo.delete_projects(db, list(db.scalars(select(Project.id).where(Project.section_id == section.id))))
+    db.execute(delete(SectionMember).where(SectionMember.section_id == section.id))
+    db.delete(section)
+    db.commit()
+
+
+def leave_section(db: Session, user: User, section_id: int) -> None:
+    section = get_section_or_404(db, section_id)
+    if not is_member(db, section.id, user.id):
+        raise bad_request("NOT_JOINED", "참여하지 않은 수업입니다.")
+    _remove_member(db, section.id, user.id)
+
+
+def remove_student(db: Session, user: User, section_id: int, student_id: str) -> None:
+    section = get_section_or_404(db, section_id)
+    require_section_owner(section, user)
+    if not is_member(db, section.id, student_id):
+        raise not_found("수강생")
+    _remove_member(db, section.id, student_id)
+
+
+def _remove_member(db: Session, section_id: int, user_id: str) -> None:
+    """분반에서 빠지면 아직 매칭 전인 팀플의 신청·역할도 함께 지운다. 확정된 팀 기록은 남긴다."""
+    open_projects = select(Project.id).where(Project.section_id == section_id, Project.status == "open")
+    db.execute(delete(ProjectApplicant).where(ProjectApplicant.user_id == user_id, ProjectApplicant.project_id.in_(open_projects)))
+    db.execute(delete(ProjectMemberRole).where(ProjectMemberRole.user_id == user_id, ProjectMemberRole.project_id.in_(open_projects)))
+    db.execute(delete(SectionMember).where(SectionMember.section_id == section_id, SectionMember.user_id == user_id))
+    db.commit()
 
 
 def _new_code(db: Session) -> str:

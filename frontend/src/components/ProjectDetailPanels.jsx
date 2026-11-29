@@ -58,7 +58,7 @@ function participationNotice(project) {
   return '참여를 신청하면 모집형 매칭 대상에 포함됩니다.';
 }
 
-export function ProjectParticipationPanel({ project, feedback, onApply }) {
+export function ProjectParticipationPanel({ project, feedback, onApply, onCancel }) {
   const { auto, myTeams } = project;
   const canApply = !project.applied && isRecruitmentOpen(project);
 
@@ -88,6 +88,9 @@ export function ProjectParticipationPanel({ project, feedback, onApply }) {
       {feedback?.message && <p className="course-page__note" role="status">{feedback.message}</p>}
       {myTeams.length > 0 && <Link className="button" to={'/projects/' + project.id + '/teams'}>내 팀 확인</Link>}
       {canApply && <button className="button" type="button" onClick={onApply}>팀플 참여 신청</button>}
+      {project.applied && isRecruitmentOpen(project) && (
+        <button className="button button--secondary" type="button" onClick={onCancel}>신청 취소</button>
+      )}
     </section>
   );
 }

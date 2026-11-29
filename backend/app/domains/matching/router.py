@@ -42,3 +42,8 @@ def get_matching_run(run_id: int, user: User = Depends(get_current_user), db: Se
 @router.post("/matching-runs/{run_id}/confirm", response_model=ApiResponse[list[TeamOut]], summary="매칭 결과 확정 (관리자)")
 def confirm_matching_run(run_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     return ok(service.confirm_run(db, user, run_id))
+
+
+@router.post("/projects/{project_id}/reopen", response_model=ApiResponse[MatchingRunOut | None], summary="매칭 확정 취소·재편성 (관리자)")
+def reopen_project(project_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return ok(service.reopen_project(db, user, project_id))

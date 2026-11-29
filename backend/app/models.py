@@ -18,6 +18,8 @@ class User(Base):
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)  # Supabase Auth 사용자 id
     display_name: Mapped[str] = mapped_column(String(100))
+    email: Mapped[str | None] = mapped_column(String(255), nullable=True)  # 확정된 팀원끼리 연락용 (토큰에서 갱신)
+    role: Mapped[str | None] = mapped_column(String(20), nullable=True)  # "professor": 교수자 인증 코드로 승격
     timetable_semester: Mapped[str | None] = mapped_column(String(20), nullable=True)
     share_consent: Mapped[bool] = mapped_column(Boolean, default=False)  # 자동형 매칭 대상이 되는 데 동의
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

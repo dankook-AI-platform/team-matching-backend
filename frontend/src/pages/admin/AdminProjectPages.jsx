@@ -1,7 +1,10 @@
-import { Link, Outlet, useOutletContext, useParams, useSearchParams } from 'react-router';
+import { useState } from 'react';
+import { Link, Outlet, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
 import { AdminAccessMessage, AdminPageHeading, AdminProjectFacts, AdminProjectList, coursePath, projectPath } from '../../components/admin/AdminPanels';
 import { ProjectStatusBadge, ProjectTypeBadge } from '../../components/ProjectBadges';
 import { ProjectDeadline } from '../../components/ProjectCard';
+import ReviewDialog from '../../components/ReviewDialog';
+import { useMockProjectData } from '../../mocks/MockProjectParticipationProvider';
 import { describeSection } from '../../timetable/timetableManagement';
 import { AdminCourseListPage } from './AdminOverviewPages';
 
@@ -68,7 +71,63 @@ export function AdminProjectDetailPage() {
           <Link className="button button--secondary" to={path + '/results'}>매칭 결과 확인</Link>
         </div>
       </section>
+      <ProjectManagePanel section={section} project={project} />
     </div>
+  );
+}
+
+// 서버 시간(UTC)을 한국 시간 입력값(YYYY-MM-DDTHH:mm)으로
+const toKstInput = (iso) => (iso ? new Date(Date.parse(iso) + 9 * 60 * 60 * 1000).toISOString().slice(0, 16) : '');
+
+function ProjectManagePanel({ section, project }) {
+  const { updateProject, deleteProject } = useMockProjectData();
+  const navigate = useNavigate();
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState('');
+  const editable = project.status === 'open';
+
+  async function save(event) {
+    event.preventDefault();
+    const result = await updateProject(project.id, Object.fromEntries(new FormData(event.currentTarget)));
+    if (result.error) setError(result.error);
+    else setEditing(false);
+  }
+
+  async function remove() {
+    if (!window.confirm(project.title + ' 팀플을 삭제할까요? 신청·매칭·확정 팀 기록이 모두 지워지며 되돌릴 수 없습니다.')) return;
+    const response = await deleteProject(project.id);
+    if (response.success) navigate(coursePath(section.id) + '/projects', { replace: true });
+    else window.alert(response.error.message);
+  }
+
+  return (
+    <section className="card course-page__panel admin-stack">
+      <h2>팀플 관리</h2>
+      <p className="registration-intro">
+        {editable ? '매칭을 시작하기 전까지 제목·팀 인원·최소 회의시간·신청 마감을 바꿀 수 있습니다.' : '매칭을 시작한 뒤에는 조건을 바꿀 수 없습니다. 확정을 되돌리려면 매칭 결과에서 재편성하세요.'}
+      </p>
+      <div className="course-page__heading">
+        {editable && <button className="button button--secondary" type="button" onClick={() => { setError(''); setEditing(true); }}>팀플 수정</button>}
+        <button className="button button--secondary admin-danger" type="button" onClick={remove}>팀플 삭제</button>
+      </div>
+      {editing && (
+        <ReviewDialog title="팀플 수정" onClose={() => setEditing(false)}>
+          <form className="course-form" onSubmit={save}>
+            <label>팀플 제목<input name="title" defaultValue={project.title} required maxLength={100} /></label>
+            <label>최대 팀 인원 (2~20명)<input name="team_size" type="number" min={2} max={20} defaultValue={project.team_size} required /></label>
+            <label>최소 회의시간 (30~240분)<input name="min_meeting_minutes" type="number" min={30} max={240} defaultValue={project.min_meeting_minutes} required /></label>
+            {project.matching_type === 'recruit' && (
+              <label>신청 마감 (한국 시간, 선택)<input name="deadline" type="datetime-local" defaultValue={toKstInput(project.deadline)} /></label>
+            )}
+            {error && <p className="registration-error" role="alert">{error}</p>}
+            <div className="review-actions">
+              <button className="button button--secondary" type="button" onClick={() => setEditing(false)}>취소</button>
+              <button className="button" type="submit">저장</button>
+            </div>
+          </form>
+        </ReviewDialog>
+      )}
+    </section>
   );
 }
 

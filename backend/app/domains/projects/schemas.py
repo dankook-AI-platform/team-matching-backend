@@ -27,6 +27,15 @@ class ProjectIn(BaseModel):
         return roles
 
 
+class ProjectUpdate(BaseModel):
+    """모집 중(매칭 전)에만 바꿀 수 있는 조건. 유형·분반·역할 항목은 바꾸지 않는다."""
+
+    title: Annotated[str, Field(min_length=1, max_length=100)]
+    team_size: Annotated[int, Field(ge=2, le=20)]
+    min_meeting_minutes: Annotated[int, Field(ge=30, le=240)] = 60
+    deadline: datetime | None = None
+
+
 class RoleIn(BaseModel):
     role: RoleName
 

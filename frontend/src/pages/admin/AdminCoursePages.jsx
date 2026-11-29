@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, Outlet, useOutletContext, useParams } from 'react-router';
+import { Link, Outlet, useNavigate, useOutletContext, useParams } from 'react-router';
 import { AdminAccessMessage, AdminPageHeading, AdminSummary, InviteCodePanel, coursePath } from '../../components/admin/AdminPanels';
 import CourseSectionInfo from '../../components/CourseSectionInfo';
 import EmptyState from '../../components/EmptyState';
@@ -8,14 +8,23 @@ import { describeSection } from '../../timetable/timetableManagement';
 
 export function AdminSectionGuard() {
   const { sectionId } = useParams();
-  const { courses, createProject } = useManagedMockCourses();
+  const { courses, createProject, deleteCourse, removeStudent } = useManagedMockCourses();
   const course = courses.find(({ section }) => section.id === sectionId);
   if (!course) return <AdminAccessMessage />;
-  return <Outlet key={sectionId} context={{ course, createProject }} />;
+  return <Outlet key={sectionId} context={{ course, createProject, deleteCourse, removeStudent }} />;
 }
 
 export function AdminCourseDetailPage() {
-  const { course } = useOutletContext();
+  const { course, deleteCourse } = useOutletContext();
+  const navigate = useNavigate();
+
+  async function remove() {
+    if (!window.confirm(describeSection(course.section) + ' 수업을 삭제할까요? 이 수업의 팀플·매칭·팀 기록과 학생 참여가 모두 지워지며 되돌릴 수 없습니다.')) return;
+    const response = await deleteCourse(course.section.id);
+    if (response.success) navigate('/admin/courses', { replace: true });
+    else window.alert(response.error.message);
+  }
+
   const { section, students, timetableCount, consentCount, projects, inviteCode } = course;
   const path = coursePath(section.id);
 
@@ -38,6 +47,7 @@ export function AdminCourseDetailPage() {
         <Link className="button button--secondary" to={path + '/students'}>수강생 관리</Link>
         <Link className="button button--secondary" to={path + '/projects'}>팀플 관리</Link>
         <Link className="button" to={path + '/projects/new'}>팀플 생성</Link>
+        <button className="button button--secondary admin-danger" type="button" onClick={remove}>수업 삭제</button>
       </div>
     </div>
   );
@@ -52,7 +62,14 @@ const studentFilters = [
 ];
 
 export function AdminStudentsPage() {
-  const { course } = useOutletContext();
+  const { course, removeStudent } = useOutletContext();
+
+  async function remove(id, name) {
+    if (!window.confirm(name + ' 학생을 이 수업에서 내보낼까요? 아직 매칭 전인 팀플 신청도 함께 취소됩니다.')) return;
+    const response = await removeStudent(course.section.id, id);
+    if (!response.success) window.alert(response.error.message);
+  }
+
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const { section, students, timetableCount, consentCount, eligibleCount } = course;
@@ -88,7 +105,7 @@ export function AdminStudentsPage() {
               <div className="admin-table-scroll" tabIndex={0} role="region" aria-label="수강생 목록 표">
                 <table className="admin-table">
                   <thead>
-                    <tr><th scope="col">학생 이름</th><th scope="col">참여 상태</th><th scope="col">시간표</th><th scope="col">공유 동의</th><th scope="col">자동형 조건</th></tr>
+                    <tr><th scope="col">학생 이름</th><th scope="col">참여 상태</th><th scope="col">시간표</th><th scope="col">공유 동의</th><th scope="col">자동형 조건</th><th scope="col"><span className="visually-hidden">관리</span></th></tr>
                   </thead>
                   <tbody>
                     {visible.map(({ id, name, hasTimetable, shareConsent, eligible }) => (
@@ -98,6 +115,7 @@ export function AdminStudentsPage() {
                         <td>{hasTimetable ? '등록' : '미등록'}</td>
                         <td>{shareConsent ? '동의' : '미동의'}</td>
                         <td>{eligible ? '충족' : '미충족'}</td>
+                        <td><button className="button button--secondary admin-danger" type="button" onClick={() => remove(id, name)}>내보내기</button></td>
                       </tr>
                     ))}
                   </tbody>

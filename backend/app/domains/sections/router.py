@@ -41,3 +41,21 @@ def list_students(section_id: int, user: User = Depends(get_current_user), db: S
 @router.get("/{section_id}/projects", response_model=ApiResponse[list[ProjectOut]], summary="분반의 팀플 목록")
 def list_section_projects(section_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     return ok(project_service.list_section_projects(db, user, section_id))
+
+
+@router.delete("/{section_id}", response_model=ApiResponse[bool], summary="수업 삭제 (관리자)")
+def delete_section(section_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    service.delete_section(db, user, section_id)
+    return ok(True)
+
+
+@router.delete("/{section_id}/membership", response_model=ApiResponse[bool], summary="수업 나가기 (학생)")
+def leave_section(section_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    service.leave_section(db, user, section_id)
+    return ok(True)
+
+
+@router.delete("/{section_id}/students/{student_id}", response_model=ApiResponse[bool], summary="수강생 내보내기 (관리자)")
+def remove_student(section_id: int, student_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    service.remove_student(db, user, section_id, student_id)
+    return ok(True)
