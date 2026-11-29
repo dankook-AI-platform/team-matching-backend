@@ -17,3 +17,5 @@ __pycache__/
 # Node (웹)
 node_modules/
 dist/
+
+.vercel

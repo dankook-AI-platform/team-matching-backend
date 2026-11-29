@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     supabase_jwt_secret: str = ""  # 예전 HS256 방식 프로젝트만. 비워 두면 HS256 토큰은 거부
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite,gemini-3.5-flash"  # 앞에서부터 시도, 과부하면 다음
-    gemini_timeout_seconds: float = 30.0  # 모델 하나당
+    gemini_timeout_seconds: float = 20.0  # 모델 하나당. 모델 2개면 최악 40초
     admin_emails: str = ""  # 수업을 열 수 있는 관리자(교수자) 이메일, 쉼표로 여러 개
     cors_origins: str = "http://localhost:5173,http://localhost:3000"
 

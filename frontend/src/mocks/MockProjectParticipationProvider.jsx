@@ -136,6 +136,6 @@ export default function MockProjectParticipationProvider({ children }) {
     confirmMatching: (sectionId, projectId, runId) => mutate('POST', '/matching-runs/' + runId + '/confirm'),
   };
 
-  if (!loaded) return null;
+  if (!loaded) return <p className="app-loading" role="status">불러오는 중…</p>;
   return <ProjectParticipationContext.Provider value={value}>{children}</ProjectParticipationContext.Provider>;
 }

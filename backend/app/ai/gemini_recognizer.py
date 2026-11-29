@@ -1,8 +1,4 @@
-import time
-
 import httpx
-from google import genai
-from google.genai import errors, types
 
 from app.ai.timetable_recognizer import RecognizedTimetable
 from app.core.config import get_settings
@@ -20,12 +16,11 @@ PROMPT = """이 이미지는 대학생의 주간 시간표 캡처다. 색이 칠
 시간표 칸 밖에 따로 적힌 과목(시간 없는 온라인 강의 등)은 box_2d와 시간을 null로 적는다.
 읽을 수 없는 값은 추측하지 말고 null로 두고 uncertain을 true로 한다."""
 
-RETRY_ROUNDS = 2
-RETRY_DELAY_SECONDS = 1.5
-
-
 class GeminiTimetableRecognizer:
     def __init__(self) -> None:
+        from google import genai  # 무거운 SDK라 사진을 분석할 때만 불러온다 (서버 시작 시간 단축)
+        from google.genai import types
+
         settings = get_settings()
         if not settings.gemini_api_key:
             raise AppError(503, "AI_NOT_CONFIGURED", "시간표 인식 기능이 설정되지 않았습니다.")
@@ -37,25 +32,23 @@ class GeminiTimetableRecognizer:
         self._models = [m.strip() for m in settings.gemini_model.split(",") if m.strip()]
 
     def recognize(self, image: bytes, mime_type: str) -> RecognizedTimetable:
+        """모델마다 한 번씩만 시도한다. 다시 도는 라운드가 없어 최악의 대기는 (모델 수 x 제한 시간)."""
+        from google.genai import errors
+
         last_error: Exception | None = None
-        for attempt in range(RETRY_ROUNDS):
-            if attempt:
-                time.sleep(RETRY_DELAY_SECONDS)
-            for model in self._models:
-                try:
-                    return self._call(model, image, mime_type)
-                except errors.ServerError as exc:  # 과부하(5xx)는 금방 돌아오므로 잠시 뒤 한 바퀴 더 돈다
-                    last_error = exc
-                except httpx.TimeoutException as exc:
-                    last_error = exc
-                except Exception as exc:  # 공급자 에러 형식이 제각각이라 한 가지로 감싼다
-                    last_error = exc
-                    break
-            if not isinstance(last_error, errors.ServerError):  # 타임아웃·기타 에러는 다시 돌면 대기만 길어진다
+        for model in self._models:
+            try:
+                return self._call(model, image, mime_type)
+            except (errors.ServerError, httpx.TimeoutException) as exc:  # 과부하·시간 초과는 다음 모델로
+                last_error = exc
+            except Exception as exc:  # 요청 자체가 잘못된 오류는 다른 모델도 같으므로 바로 멈춘다
+                last_error = exc
                 break
         raise AppError(502, "AI_RECOGNITION_FAILED", "시간표를 인식하지 못했습니다. 다시 시도해 주세요.") from last_error
 
     def _call(self, model: str, image: bytes, mime_type: str) -> RecognizedTimetable:
+        from google.genai import types
+
         response = self._client.models.generate_content(
             model=model,
             contents=[types.Part.from_bytes(data=image, mime_type=mime_type), PROMPT],

@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app.ai.gemini_recognizer import GeminiTimetableRecognizer
@@ -26,7 +27,8 @@ async def parse_timetable(
     recognizer_factory=Depends(get_recognizer_factory),
 ):
     data = await image.read(get_settings().max_image_bytes + 1)  # Content-Length 없는 요청도 한도+1까지만 읽는다
-    return ok(service.parse_image(db, recognizer_factory, data))
+    # AI 응답을 기다리는 동안 다른 요청을 막지 않게 별도 스레드에서 돈다
+    return ok(await run_in_threadpool(service.parse_image, db, recognizer_factory, data))
 
 
 @router.get("/me", response_model=ApiResponse[TimetableOut], summary="내 시간표 조회")

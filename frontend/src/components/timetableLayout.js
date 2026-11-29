@@ -62,9 +62,12 @@ function positionOverlappingEvents(events) {
   });
 }
 
+// 과목마다 또렷이 구분되는 밝은 색 (에브리타임 시간표처럼). 이웃한 순서끼리 색상이 멀어지게 섞어 둔 순서다.
+const courseHuePalette = [350, 205, 40, 150, 265, 15, 180, 300, 90, 230, 330, 120];
+
 export function getCourseHues(entries) {
   const courseNames = [...new Set(entries.map((entry) => entry.course_name).filter(Boolean))].sort();
-  return new Map(courseNames.map((name, index) => [name, (245 + index * 137.5) % 360]));
+  return new Map(courseNames.map((name, index) => [name, courseHuePalette[index % courseHuePalette.length]]));
 }
 
 export function layoutTimetable(entries, busyIntervals, range = defaultTimetableRange) {
