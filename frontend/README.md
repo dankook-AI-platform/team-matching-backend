@@ -22,7 +22,7 @@ npm test
 
 | 이름 | 값 |
 |---|---|
-| `VITE_API_URL` | 백엔드 주소 (기본 `http://localhost:8000`). 백엔드 `CORS_ORIGINS`에 이 웹 주소를 넣어야 합니다. |
+| `VITE_API_URL` | 백엔드 주소. 개발 서버 기본값은 `http://localhost:8000`, 배포 빌드 기본값은 같은 도메인(`/api`). 루트 `vercel.json`으로 백엔드와 함께 배포하면 넣지 않습니다. 다른 도메인의 백엔드를 쓸 때만 넣고, 그 백엔드 `CORS_ORIGINS`에 이 웹 주소를 추가합니다. |
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | 백엔드 `SUPABASE_URL`과 **같은** Supabase 프로젝트의 주소와 anon(public) 키. 없으면 로그인 화면이 설정 안내 오류를 보여 줍니다. |
 
 관리자(교수자) 계정은 백엔드 `.env`의 `ADMIN_EMAILS`에 로그인 이메일을 넣어 정합니다.
