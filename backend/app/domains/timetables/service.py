@@ -15,7 +15,7 @@ from app.matching.common.timegrid import ALL_DAYS
 from app.models import TimetableEntry, User
 
 
-PARSE_VERSION = "v3"  # 인식 방식이 바뀌면 올려서 예전 캐시를 쓰지 않게 한다
+PARSE_VERSION = "v4"  # 인식 방식이 바뀌면 올려서 예전 캐시를 쓰지 않게 한다
 
 
 def parse_image(db: Session, recognizer_factory, image: bytes) -> ParseResultOut:
@@ -46,7 +46,27 @@ def _align_with_blocks(image: bytes, recognized) -> list[dict] | None:
         detection = detect(image)
     except (OSError, ValueError):  # 이미지를 열 수 없으면 AI 값만 쓴다
         return None
+    if not _detection_agrees(detection, recognized):
+        return None
     return align(detection, recognized)
+
+
+def _detection_agrees(detection, recognized) -> bool:
+    """픽셀로 찾은 블록·눈금이 AI가 읽은 것과 크게 어긋나면(다크 모드의 큰 글씨, 격자선이 블록을 가르는 캡처 등) 쓰지 않는다.
+
+    이런 경우 픽셀 보정이 블록을 잘게 쪼개 이름 없는 칸이 쏟아지므로, AI 값이 더 정확하다.
+    """
+    boxed = sum(1 for b in recognized.blocks if b.box_2d)
+    if boxed and len(detection.blocks) > max(boxed * 1.5, boxed + 3):
+        return False
+    labels = sorted(h.y for h in recognized.hour_labels)
+    grid = detection.hour_grid
+    if grid and len(labels) >= 2:
+        gaps = sorted(b - a for a, b in zip(labels, labels[1:]))
+        ai_spacing = gaps[len(gaps) // 2] / 1000 * detection.size[1]  # 0~1000 비율 → 픽셀
+        if ai_spacing > 0 and not 0.75 <= grid.spacing / ai_spacing <= 1.33:
+            return False
+    return True
 
 
 def _entry_order(entry: dict) -> tuple:

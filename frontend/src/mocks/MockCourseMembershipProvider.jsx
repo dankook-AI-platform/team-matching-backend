@@ -1,5 +1,6 @@
 // 이름은 예전 그대로지만 실제 데이터다: 수업·분반을 백엔드(/sections)에서 읽고, 초대 코드로 참여하고, 관리자는 개설한다.
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { readCache, writeCache } from '../api/cache';
 import { api } from '../api/client';
 import { useMockAuth } from '../app/MockAuthProvider';
 import { normalizeCourseName } from './courseProjectService';
@@ -57,15 +58,18 @@ export default function MockCourseMembershipProvider({ children }) {
 
   const reload = useCallback(async () => {
     const response = await api('GET', '/sections');
-    if (response.success) setSections(response.data.map(toSection));
-  }, []);
+    if (!response.success) return;
+    const next = response.data.map(toSection);
+    setSections(next);
+    if (user) writeCache(user.id, 'sections', next);
+  }, [user]);
 
   useEffect(() => {
     if (!user) {
       setSections([]);
       return;
     }
-    setSections(null);
+    setSections(readCache(user.id, 'sections') ?? null); // 캐시가 있으면 바로 그린다
     reload().then(() => setSections((current) => current ?? []));
   }, [user, reload]);
 
