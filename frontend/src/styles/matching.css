@@ -79,18 +79,23 @@
   background-color: var(--color-background);
 }
 
-.weekly-timetable[data-availability] .weekly-timetable__event {
-  border-color: var(--color-accent);
-  background: var(--color-accent-surface);
+/* 팀 공통시간: 공통 가능은 민트, 추천 회의시간은 진한 보라 */
+.weekly-timetable[data-availability] .weekly-timetable__event,
+.weekly-timetable[data-availability] .weekly-timetable__legend li:first-child::before {
+  border: 0;
+  border-inline-start: 3px solid hsl(155 55% 40%);
+  background: hsl(155 60% 90%);
+  color: hsl(155 50% 22%);
 }
 
 .weekly-timetable[data-availability] .weekly-timetable__event[data-recommended],
 .weekly-timetable[data-availability] .weekly-timetable__legend li:nth-child(3)::before {
-  border: 1px solid var(--color-accent);
-  background: var(--color-accent);
-  color: var(--color-surface);
+  border: 0;
+  border-inline-start: 3px solid hsl(250 60% 40%);
+  background: hsl(250 70% 58%);
+  color: #fff;
 }
 
-.weekly-timetable[data-availability] .weekly-timetable__event[data-recommended] span {
-  color: var(--color-surface);
+.weekly-timetable[data-availability] .weekly-timetable__event strong {
+  color: inherit;
 }

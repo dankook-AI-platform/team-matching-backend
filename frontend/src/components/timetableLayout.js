@@ -63,7 +63,7 @@ function positionOverlappingEvents(events) {
 }
 
 // 과목마다 또렷이 구분되는 밝은 색 (에브리타임 시간표처럼). 이웃한 순서끼리 색상이 멀어지게 섞어 둔 순서다.
-const courseHuePalette = [350, 205, 40, 150, 265, 15, 180, 300, 90, 230, 330, 120];
+const courseHuePalette = [350, 212, 38, 155, 268, 18, 195, 322, 100, 238, 168, 50];
 
 export function getCourseHues(entries) {
   const courseNames = [...new Set(entries.map((entry) => entry.course_name).filter(Boolean))].sort();
