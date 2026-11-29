@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta, timezone
+
 import httpx
 import pytest
 from google.genai import errors
@@ -60,11 +62,13 @@ def test_interrupted_runs_are_failed_on_startup(client):
         project = Project(owner_id="u1", title="t", course_name="c", matching_type="recruit", team_size=2)
         db.add(project)
         db.flush()
-        runs = [MatchingRun(project_id=project.id, status=s) for s in ("queued", "running", "done")]
+        old = datetime.now(timezone.utc) - timedelta(minutes=10)
+        runs = [MatchingRun(project_id=project.id, status=s, created_at=old) for s in ("queued", "running", "done")]
+        runs.append(MatchingRun(project_id=project.id, status="running"))  # 다른 서버 인스턴스에서 지금 도는 매칭
         db.add_all(runs)
         db.commit()
         assert fail_interrupted_runs(db) == 2
-        assert [db.get(MatchingRun, r.id).status for r in runs] == ["failed", "failed", "done"]
+        assert [db.get(MatchingRun, r.id).status for r in runs] == ["failed", "failed", "done", "running"]
 
 
 def test_oversized_request_rejected_before_reading(client):

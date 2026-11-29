@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 
-const apiUrl = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000').replace(/\/$/, '') + '/api/v1';
+// 배포(Vercel)에서는 같은 도메인의 /api 를 백엔드로 넘기므로 기본값이 빈 주소(같은 출처)다.
+const apiUrl = (import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://localhost:8000' : '')).replace(/\/$/, '') + '/api/v1';
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 

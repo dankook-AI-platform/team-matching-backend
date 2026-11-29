@@ -1,7 +1,7 @@
 """매칭 실행 흐름: 요청 → (백그라운드) 계산 → 상태 조회 → 관리자 확정."""
 
 import logging
-from datetime import timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
@@ -128,9 +128,17 @@ def missing_roles(project_roles: list[str] | None, member_roles: list[str | None
     return [r for r in project_roles or [] if r not in member_roles]
 
 
+STALE_RUN = timedelta(minutes=5)  # 매칭 계산 제한(기본 10초)보다 충분히 길게
+
+
 def fail_interrupted_runs(db: Session) -> int:
-    """서버가 켜질 때: 이전 프로세스에서 돌다 끊긴 매칭을 실패로 바꿔 로딩 화면이 멈추지 않게 한다."""
-    runs = db.query(MatchingRun).filter(MatchingRun.status.in_(("queued", "running"))).all()
+    """서버가 켜질 때: 끊긴 매칭을 실패로 바꿔 로딩 화면이 멈추지 않게 한다.
+
+    서버리스(Vercel)는 인스턴스가 여러 개 동시에 뜨므로, 다른 인스턴스에서 지금 도는 매칭은 건드리지 않고 오래된 것만 실패 처리한다.
+    """
+    cutoff = datetime.now(timezone.utc) - STALE_RUN
+    active = db.query(MatchingRun).filter(MatchingRun.status.in_(("queued", "running"))).all()
+    runs = [r for r in active if r.created_at.replace(tzinfo=r.created_at.tzinfo or timezone.utc) < cutoff]
     for run in runs:
         run.status = "failed"
         run.error_message = "서버가 다시 시작되어 매칭이 중단되었습니다. 다시 시도해 주세요."
