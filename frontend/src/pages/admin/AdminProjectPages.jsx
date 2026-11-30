@@ -3,6 +3,7 @@ import { Link, Outlet, useNavigate, useOutletContext, useParams, useSearchParams
 import { AdminAccessMessage, AdminPageHeading, AdminProjectFacts, AdminProjectList, coursePath, projectPath } from '../../components/admin/AdminPanels';
 import { ProjectStatusBadge, ProjectTypeBadge } from '../../components/ProjectBadges';
 import { ProjectDeadline } from '../../components/ProjectCard';
+import { ContributionPanel } from '../../components/PeerReviews';
 import ReviewDialog from '../../components/ReviewDialog';
 import { useMockProjectData } from '../../mocks/MockProjectParticipationProvider';
 import { describeSection } from '../../timetable/timetableManagement';
@@ -72,6 +73,7 @@ export function AdminProjectDetailPage() {
         </div>
       </section>
       <ProjectManagePanel section={section} project={project} />
+      {project.status === 'confirmed' && <ContributionPanel projectId={project.id} />}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.models import MatchingRun, Project, ProjectApplicant, ProjectMemberRole, Team, TeamMeetingVote, TeamMember
+from app.models import MatchingRun, Project, ProjectApplicant, ProjectMemberRole, PeerReview, Team, TeamMeetingVote, TeamMember
 
 
 def get_project(db: Session, project_id: int) -> Project | None:
@@ -54,6 +54,7 @@ def delete_projects(db: Session, project_ids: list[int]) -> None:
         return
     team_ids = select(Team.id).where(Team.project_id.in_(project_ids))
     db.execute(delete(TeamMeetingVote).where(TeamMeetingVote.team_id.in_(team_ids)))
+    db.execute(delete(PeerReview).where(PeerReview.team_id.in_(team_ids)))
     db.execute(delete(TeamMember).where(TeamMember.team_id.in_(team_ids)))
     db.execute(delete(Team).where(Team.project_id.in_(project_ids)))
     db.execute(delete(MatchingRun).where(MatchingRun.project_id.in_(project_ids)))
