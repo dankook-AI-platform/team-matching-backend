@@ -163,6 +163,19 @@ class Team(Base):
     meeting_end: Mapped[str | None] = mapped_column(String(5), nullable=True)
 
 
+class PeerReview(Base):
+    """팀원 기여도 평가. 평가한 사람은 자기가 준 평가만, 담당 교수는 전체를 본다. 받은 사람은 볼 수 없다."""
+
+    __tablename__ = "peer_reviews"
+
+    team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), primary_key=True)
+    reviewer_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    reviewee_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    score: Mapped[int] = mapped_column(Integer)  # 1~5
+    comment: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+
+
 class TeamMeetingVote(Base):
     """팀원이 '이 시간 좋아요'로 고른 회의 후보. slot = 'MON-16:00-21:00'"""
 

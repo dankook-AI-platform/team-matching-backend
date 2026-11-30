@@ -9,6 +9,7 @@ from app.core.errors import register_body_limit, register_error_handlers
 from app.domains.matching.router import router as matching_router
 from app.domains.matching.service import fail_interrupted_runs
 from app.domains.projects.router import router as projects_router
+from app.domains.reviews.router import router as reviews_router
 from app.domains.sections.router import router as sections_router
 from app.domains.teams.router import router as teams_router
 from app.domains.timetables.router import router as timetables_router
@@ -37,7 +38,7 @@ app.add_middleware(
 )
 register_error_handlers(app)
 
-for router in (users_router, timetables_router, sections_router, projects_router, matching_router, teams_router):
+for router in (users_router, timetables_router, sections_router, projects_router, matching_router, teams_router, reviews_router):
     app.include_router(router, prefix=API_PREFIX)
 
 

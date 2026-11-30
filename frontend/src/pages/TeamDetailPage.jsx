@@ -5,6 +5,7 @@ import { useMockAuth } from '../app/MockAuthProvider';
 import EmptyState from '../components/EmptyState';
 import PageFrame from '../components/PageFrame';
 import { ProjectTypeBadge } from '../components/ProjectBadges';
+import { PeerReviewPanel } from '../components/PeerReviews';
 import { CommonAvailabilityTimetable, RecommendedMeetingList } from '../components/TeamAvailability';
 import { formatDuration } from '../components/timetableLayout';
 import { useMockCourseProjects, useMockProjectData } from '../mocks/MockProjectParticipationProvider';
@@ -109,6 +110,7 @@ function AssignedTeam({ team, project, userId }) {
         </ul>
         <TeamContact members={team.members} userId={userId} />
       </section>
+      <PeerReviewPanel team={team} userId={userId} />
       <div className="team-availability-grid">
         <section className="card course-page__panel admin-stack" aria-labelledby="team-common-time">
           <h2 id="team-common-time">팀 공통 가용시간</h2>

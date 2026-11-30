@@ -20,7 +20,7 @@ from app.domains.users import repository as user_repo
 from app.matching import PLANNERS
 from app.matching.common.meeting_slots import common_windows, recommend_meeting_slots
 from app.matching.common.timegrid import SLOT_MINUTES
-from app.models import MatchingRun, Project, Team, TeamMeetingVote, TeamMember, User
+from app.models import MatchingRun, PeerReview, Project, Team, TeamMeetingVote, TeamMember, User
 
 log = logging.getLogger(__name__)
 
@@ -195,6 +195,7 @@ def reopen_project(db: Session, user: User, project_id: int) -> MatchingRunOut:
         raise bad_request("NOT_CONFIRMED", "확정된 팀플만 재편성할 수 있습니다.")
     team_ids = [t.id for t in db.query(Team).filter(Team.project_id == project.id)]
     db.query(TeamMeetingVote).filter(TeamMeetingVote.team_id.in_(team_ids)).delete(synchronize_session=False)
+    db.query(PeerReview).filter(PeerReview.team_id.in_(team_ids)).delete(synchronize_session=False)
     db.query(TeamMember).filter(TeamMember.team_id.in_(team_ids)).delete(synchronize_session=False)
     db.query(Team).filter(Team.project_id == project.id).delete(synchronize_session=False)
     run = db.query(MatchingRun).filter(MatchingRun.project_id == project.id, MatchingRun.status == "confirmed").first()

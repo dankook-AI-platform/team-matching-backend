@@ -127,7 +127,7 @@ function ResultContent({ section, project, run }) {
         {run.status === 'confirmed' && <p className="registration-intro" role="status">확정이 완료되었습니다. 참여 학생은 본인의 팀과 추천 회의시간을 확인할 수 있습니다.</p>}
         {run.status === 'confirmed' && (
           <button className="button button--secondary" type="button" onClick={async () => {
-            if (!window.confirm('확정을 취소하고 재편성할까요? 학생들에게 보이던 팀이 사라지고, 이 결과를 다시 확정하거나 새로 매칭할 수 있습니다.')) return;
+            if (!window.confirm('확정을 취소하고 재편성할까요? 학생들에게 보이던 팀과 팀원 평가가 사라지고, 이 결과를 다시 확정하거나 새로 매칭할 수 있습니다.')) return;
             const response = await reopenProject(project.id);
             setError(response.success ? null : response.error.message);
           }}>확정 취소 · 재편성</button>
